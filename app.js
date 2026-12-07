@@ -965,6 +965,7 @@
       "questionsBtn","questionsCount","questionsView","questionsSub","questionsFilter","questionsStarFilter","questionsCats","questionList",
       "askDock","askCtx","askNew","askMin","askLog","askSel","askForm","askInput","askSend","askFab",
       "libraryBtn","libraryCount","libraryView","librarySub","kitGrid",
+      "plannerBtn","plannerCount","plannerView",
       "wordsView","wordsSub","wordsFilter","wordsSort","wordsGrid","sentencesView","sentencesSub","sentencesFilter","sentenceList",
       "projectsBtn","projectsCount","projectsView","projectsSort","projectsFilter","projectsGrid","projectsKindFilter","projectsNewBtn",
       "projectDetailView","projectBackBtn","projectCuratorEditBtn","projectArtScroll","projectDetailTabs",
@@ -1018,10 +1019,11 @@
     const { name } = parseHash();
     // 패턴 페이지를 떠나면 선택 모드도 끝난다 — 돌아왔을 때 골라 둔 게 남아 있지 않게
     if (name !== "patterns" && patternsState.selecting) { patternsState.selecting = false; patSel.clear(); }
-    [D.emptyState, D.entryView, D.reverseView, D.wordsView, D.sentencesView, D.patternsView, D.questionsView, D.libraryView, D.projectsView, D.projectDetailView].forEach((v) => (v.hidden = true));
+    [D.emptyState, D.entryView, D.reverseView, D.wordsView, D.sentencesView, D.patternsView, D.questionsView, D.libraryView, D.projectsView, D.projectDetailView, D.plannerView].forEach((v) => (v.hidden = true));
     D.searchScrim.hidden = true;
-    [D.searchBtn, D.wordsBtn, D.sentencesBtn, D.patternsBtn, D.questionsBtn, D.libraryBtn, D.projectsBtn].forEach((b) => b.classList.remove("is-on"));
-    if (name === "library") { D.libraryBtn.classList.add("is-on"); D.libraryView.hidden = false; renderLibraryView(); }
+    [D.searchBtn, D.wordsBtn, D.sentencesBtn, D.patternsBtn, D.questionsBtn, D.libraryBtn, D.projectsBtn, D.plannerBtn].forEach((b) => b.classList.remove("is-on"));
+    if (name === "planner") { D.plannerBtn.classList.add("is-on"); D.plannerView.hidden = false; if (window.PILSA_PLANNER) window.PILSA_PLANNER.route(parseHash().arg); }
+    else if (name === "library") { D.libraryBtn.classList.add("is-on"); D.libraryView.hidden = false; renderLibraryView(); }
     else if (name === "patterns") { D.patternsBtn.classList.add("is-on"); D.patternsView.hidden = false; renderPatternsView(); }
     else if (name === "questions") { D.questionsBtn.classList.add("is-on"); D.questionsView.hidden = false; renderQuestionsView(); }
     else if (name === "words") { D.wordsBtn.classList.add("is-on"); D.wordsView.hidden = false; renderWordsView(); }
@@ -4251,12 +4253,14 @@
     });
     res.sort((a, b) => b.date.localeCompare(a.date) || String(b.createdAt).localeCompare(String(a.createdAt)));
     searchState.results = res; searchState.cursor = 0;
+    searchState.planner = q && window.PILSA_PLANNER ? window.PILSA_PLANNER.search(q) : [];
     renderSearchResults();
   }
   function renderSearchResults() {
     const q = searchState.q;
-    if (!searchState.results.length) { D.searchResults.innerHTML = `<div class="sr-empty">결과가 없습니다.</div>`; return; }
-    D.searchResults.innerHTML = searchState.results.map((e, i) => {
+    const plannerHtml = (searchState.planner || []).map((h) => `<button type="button" class="sr-item sr-item--planner" data-hash="${escAttr(h.hash)}"><div class="sr-meta"><span class="sr-kind">플래너 · ${esc(h.sub)}</span></div><div class="sr-src">${h.icon ? esc(h.icon) + " " : ""}${esc(h.title)}</div></button>`).join("");
+    if (!searchState.results.length) { D.searchResults.innerHTML = plannerHtml || `<div class="sr-empty">결과가 없습니다.</div>`; return; }
+    D.searchResults.innerHTML = plannerHtml + searchState.results.map((e, i) => {
       const ql = q.toLowerCase();
       let snip, colors = "", hasC = "", kindTag = "";
       if (e.kind === "reverse") {
@@ -4478,6 +4482,7 @@
     state = newVault();
     loadCache();
     rebuildTermIndex();
+    if (window.PILSA_PLANNER) window.PILSA_PLANNER.onAuthed();
     refreshSourceDatalists();
     renderRecentList(); renderSidebarCounts();
     renderRoute();
@@ -4564,6 +4569,7 @@
     D.libraryBtn.addEventListener("click", () => go("#library"));
     D.kitGrid.addEventListener("click", (ev) => { const b = ev.target.closest("[data-kit]"); if (b) takeKit(b.dataset.kit); });
     D.projectsBtn.addEventListener("click", () => go("#projects"));
+    D.plannerBtn.addEventListener("click", () => { go("#planner"); autoCloseSidebarIfNarrow(); });
     D.exportBtn.addEventListener("click", exportJSON);
     D.importBtn.addEventListener("click", () => D.importInput.click());
     D.importInput.addEventListener("change", () => { importJSON(D.importInput.files && D.importInput.files[0]); D.importInput.value = ""; });
@@ -5081,7 +5087,7 @@
       else if (ev.key === "Enter") { ev.preventDefault(); searchOpenCursor(); }
       else if (ev.key === "Escape") closeSearch();
     });
-    D.searchResults.addEventListener("click", (ev) => { const it = ev.target.closest(".sr-item"); if (it) { closeSearch(); openEntry(it.dataset.id); } });
+    D.searchResults.addEventListener("click", (ev) => { const it = ev.target.closest(".sr-item"); if (!it) return; closeSearch(); if (it.dataset.hash) go(it.dataset.hash); else openEntry(it.dataset.id); });
 
     // generic modal
     D.modalClose.addEventListener("click", closeModal);
@@ -5096,6 +5102,8 @@
       if (!user) return;
       const mod = ev.metaKey || ev.ctrlKey;
       if (mod && /^k$/i.test(ev.key)) { ev.preventDefault(); D.searchScrim.hidden ? openSearch() : closeSearch(); return; }
+      // 플래너가 열려 있으면 ⌘N·Esc 는 플래너 것 (새 페이지 · 팝오버 닫기)
+      if (window.PILSA_PLANNER && D.modalScrim.hidden && D.searchScrim.hidden && window.PILSA_PLANNER.handleKey(ev)) return;
       if (mod && /^n$/i.test(ev.key)) { ev.preventDefault(); newEntry(); return; }
       if (mod && /^s$/i.test(ev.key)) { ev.preventDefault(); flushSyncNow(); flashStatus("저장됨"); return; }
       // ⌘/ — 바로 묻기: 접혀 있으면 열고, 이미 쓰고 있으면 접는다
@@ -5168,6 +5176,11 @@
     bindRefs();
     wire();
     applySidebar();
+    if (window.PILSA_PLANNER) window.PILSA_PLANNER.mount({
+      sb, root: D.plannerView, go, toast, openModal, closeModal, setSync,
+      getUser: () => user,
+      setCount: (n) => { D.plannerCount.textContent = n ? String(n) : ""; },
+    });
     try {
       const { data } = await sb.auth.getSession();
       if (data && data.session && data.session.user) { if (!user) onAuthed(data.session); }

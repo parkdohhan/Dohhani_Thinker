@@ -6,6 +6,7 @@
 <title>필사</title>
 <meta name="description" content="필사 — a bilingual reading journal" />
 <link rel="stylesheet" href="styles.css" />
+<link rel="stylesheet" href="planner.css" />
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
   /* Some networks (office firewalls, ad blockers, a few Korean ISPs) block jsdelivr.
@@ -80,6 +81,10 @@
       <button class="action" data-route="#projects" id="projectsBtn">
         <svg viewBox="0 0 24 24" class="icon"><rect x="3" y="4" width="7" height="7" rx="1"/><rect x="14" y="4" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
         <span>프로젝트</span><span class="action-count" id="projectsCount"></span>
+      </button>
+      <button class="action" data-route="#planner" id="plannerBtn">
+        <svg viewBox="0 0 24 24" class="icon"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M7 13h4M7 17h7"/></svg>
+        <span>플래너</span><span class="action-count" id="plannerCount" title="오늘 날짜가 붙은 항목"></span>
       </button>
 
       <!-- everything above is the reader's own archive; below the rule is what
@@ -331,6 +336,9 @@
     </article>
 
     <!-- 서가 (kits you can take into your own vault) -->
+    <!-- 플래너 — 노션을 대신하는 작업 공간 (planner.js 가 그린다) -->
+    <section class="page view planner-view" id="plannerView" hidden></section>
+
     <section class="page view" id="libraryView" hidden>
       <header class="page-head">
         <h1 class="page-title">서가</h1>
@@ -517,6 +525,8 @@
 <div class="toast" id="toast" hidden></div>
 
 <script src="kits.js"></script>
+<script src="planner-core.js"></script>
+<script src="planner.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
