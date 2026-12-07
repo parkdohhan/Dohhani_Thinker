@@ -25,7 +25,28 @@
   const dirty = new Set(), deleted = new Set();
   let syncBusy = false, syncAgain = false, pulledOnce = false;
   let nav = { kind: "home" };
-  let uiState = { search: "", calMonth: "", tablePage: 0 };
+  let uiState = { search: "", searchDb: "", searchOpen: "", calMonth: "", calWeek: "", tablePage: 0 };
+  const addDaysISO = (iso, n) => { const dt = new Date(iso + "T00:00:00"); dt.setDate(dt.getDate() + n); return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`; };
+  const weekStartISO = (iso) => addDaysISO(iso, -new Date(iso + "T00:00:00").getDay());
+  // 데이터베이스 화면의 뿌리(독립 화면 .pl-db 또는 인라인 블록 .pl-dbblock)
+  const hostOf = (el) => el.closest(".pl-db, .pl-dbblock");
+  const hostsOf = (d) => [...root.querySelectorAll(`.pl-db[data-db="${CSS.escape(d.id)}"], .pl-dbblock[data-db="${CSS.escape(d.id)}"]`)];
+  const viewOfHost = (host, d) => (d || get(host.dataset.db)).views.find((v) => v.id === host.dataset.view) || (d || get(host.dataset.db)).views[0];
+  const anchorFor = (d, act) => { const h = hostsOf(d)[0]; return h ? h.querySelector(`.pl-viewtools [data-act="${act}"]`) : null; };
+  const ICONS = {
+    filter: '<svg viewBox="0 0 16 16"><path d="M2.5 4h11M4.5 8h7M6.5 12h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" fill="none"/></svg>',
+    sort: '<svg viewBox="0 0 16 16"><path d="M5 3v10M5 13 2.5 10.5M5 13l2.5-2.5M11 13V3M11 3 8.5 5.5M11 3l2.5 2.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>',
+    props: '<svg viewBox="0 0 16 16"><path d="M2 4.5h12M2 8h12M2 11.5h12" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="6" cy="4.5" r="1.7" fill="currentColor"/><circle cx="10.5" cy="8" r="1.7" fill="currentColor"/><circle cx="5" cy="11.5" r="1.7" fill="currentColor"/></svg>',
+    search: '<svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.3" stroke="currentColor" stroke-width="1.5" fill="none"/><path d="m10.3 10.3 3.5 3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+    expand: '<svg viewBox="0 0 16 16"><path d="M9.5 2.5H13.5V6.5M13.5 2.5 9 7M6.5 13.5H2.5V9.5M2.5 13.5 7 9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" fill="none"/></svg>',
+    more: '<svg viewBox="0 0 16 16"><circle cx="3" cy="8" r="1.4" fill="currentColor"/><circle cx="8" cy="8" r="1.4" fill="currentColor"/><circle cx="13" cy="8" r="1.4" fill="currentColor"/></svg>',
+    table: '<svg viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1.5" stroke="currentColor" stroke-width="1.3" fill="none"/><path d="M2 7h12M6.5 3v10" stroke="currentColor" stroke-width="1.3"/></svg>',
+    board: '<svg viewBox="0 0 16 16"><rect x="2" y="3" width="3.2" height="10" rx="1" stroke="currentColor" stroke-width="1.3" fill="none"/><rect x="6.4" y="3" width="3.2" height="7" rx="1" stroke="currentColor" stroke-width="1.3" fill="none"/><rect x="10.8" y="3" width="3.2" height="5" rx="1" stroke="currentColor" stroke-width="1.3" fill="none"/></svg>',
+    calendar: '<svg viewBox="0 0 16 16"><rect x="2" y="3.5" width="12" height="10" rx="1.5" stroke="currentColor" stroke-width="1.3" fill="none"/><path d="M2 7h12M5 2v3M11 2v3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>',
+    gallery: '<svg viewBox="0 0 16 16"><rect x="2" y="2" width="5" height="5" rx="1" fill="currentColor"/><rect x="9" y="2" width="5" height="5" rx="1" fill="currentColor"/><rect x="2" y="9" width="5" height="5" rx="1" fill="currentColor"/><rect x="9" y="9" width="5" height="5" rx="1" fill="currentColor"/></svg>',
+    list: '<svg viewBox="0 0 16 16"><path d="M5 4h9M5 8h9M5 12h9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="2.5" cy="4" r="1" fill="currentColor"/><circle cx="2.5" cy="8" r="1" fill="currentColor"/><circle cx="2.5" cy="12" r="1" fill="currentColor"/></svg>',
+  };
+  const ic = (n) => `<span class="pl-ic">${ICONS[n] || ""}</span>`;
   const SAVE_DEBOUNCE = 650;
 
   /* ─────────────────────── 저장소 ─────────────────────── */
@@ -236,7 +257,48 @@
   function renderInlineDb(el) {
     const d = get(el.dataset.db); if (!d) return;
     const view = d.views.find((v) => v.id === el.dataset.view) || d.views[0];
-    el.innerHTML = `<div class="pl-dbblock-head"><a class="pl-dbblock-title" href="${hashFor(d, view.id)}">${d.icon ? esc(d.icon) + " " : "▦ "}${esc(d.title)}</a><div class="pl-viewtabs pl-viewtabs--mini">${d.views.map((v) => `<button type="button" class="pl-vtab${v.id === view.id ? " is-on" : ""}" data-inline-view="${v.id}">${esc(v.name)}</button>`).join("")}</div><button type="button" class="pl-tool pl-tool--sm" data-act="new-row" data-db="${d.id}">+ 새로 만들기</button></div><div class="pl-viewbody">${viewBodyHtml(d, view, { compact: true })}</div>`;
+    el.dataset.view = view.id;
+    el.innerHTML = `<div class="pl-dbblock-head"><a class="pl-dbblock-title" href="${hashFor(d, view.id)}">${d.icon ? `<span class="pl-dbblock-ic">${esc(d.icon)}</span>` : ""}${esc(d.title)}</a></div>${viewbarHtml(d, view, true)}<div class="pl-viewbody">${viewBodyHtml(d, view, { compact: true })}</div>`;
+    const s = el.querySelector(".pl-search"); if (s && uiState.searchOpen === d.id) s.focus();
+  }
+  // 보기 탭 + 도구 아이콘 + 새로 만들기 — 독립 화면과 인라인 블록이 같은 줄을 쓴다
+  function viewbarHtml(d, view, inline) {
+    const q = uiState.searchDb === d.id ? uiState.search : "";
+    const VN = { table: "표", board: "보드", calendar: "캘린더", gallery: "갤러리", list: "목록" };
+    return `<div class="pl-viewbar">
+      <div class="pl-viewtabs">${d.views.map((v) => `<button type="button" class="pl-vtab${v.id === view.id ? " is-on" : ""}" data-view-tab="${v.id}" title="${VN[v.type]}">${ic(v.type)}<span>${esc(v.name)}</span></button>`).join("")}<button type="button" class="pl-vtab pl-vtab--add" data-act="add-view" title="보기 추가">+</button></div>
+      <div class="pl-viewtools">
+        ${q || uiState.searchOpen === d.id ? `<input class="pl-search" placeholder="검색…" value="${escAttr(q)}" data-act="search"/>` : ""}
+        <button type="button" class="pl-ibtn${view.filters.length ? " is-on" : ""}" data-act="filter" title="필터">${ic("filter")}</button>
+        <button type="button" class="pl-ibtn${view.sort ? " is-on" : ""}" data-act="sort" title="정렬">${ic("sort")}</button>
+        <button type="button" class="pl-ibtn" data-act="props" title="속성">${ic("props")}</button>
+        <button type="button" class="pl-ibtn${uiState.searchOpen === d.id ? " is-on" : ""}" data-act="search-toggle" title="검색">${ic("search")}</button>
+        ${inline ? `<a class="pl-ibtn" href="${hashFor(d, view.id)}" title="전체 페이지로 열기">${ic("expand")}</a>` : ""}
+        <button type="button" class="pl-ibtn" data-act="view-menu" title="보기 설정">${ic("more")}</button>
+        <span class="pl-newbtn"><button type="button" class="pl-newbtn-main" data-act="new-row" data-db="${d.id}">새로 만들기</button><button type="button" class="pl-newbtn-arrow" data-act="new-row-menu" data-db="${d.id}" title="옵션"><svg viewBox="0 0 16 16"><path d="m4 6 4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></button></span>
+      </div></div><div class="pl-chips">${chipsHtml(d, view)}</div>`;
+  }
+  // 필터·정렬 칩 줄 — 노션처럼 「↓ 날짜」「날짜: 이번 주」「+ 필터」
+  function chipsHtml(d, view) {
+    const parts = [];
+    if (view.sort) { const pr = d.props.find((p) => p.id === view.sort.propId); if (pr) parts.push(`<button type="button" class="pl-fchip is-on" data-act="sort">${view.sort.dir === "desc" ? "↓" : "↑"} ${esc(pr.name)}<i>⌄</i></button>`); }
+    view.filters.forEach((f, i) => { const pr = d.props.find((p) => p.id === f.propId); if (!pr) return; parts.push(`<button type="button" class="pl-fchip is-on" data-act="filter" data-fi="${i}">${esc(pr.name)}: ${esc(filterLabel(pr, f))}<i>⌄</i></button>`); });
+    if (!parts.length) return "";
+    parts.push(`<button type="button" class="pl-fchip pl-fchip--add" data-act="filter">+ 필터</button>`);
+    return parts.join("");
+  }
+  const OPL = { contains: "포함", is: "같음", is_not: "같지 않음", is_empty: "비어 있음", is_not_empty: "비어 있지 않음", on: "날짜가", today: "오늘", this_week: "이번 주", this_month: "이번 달", past_week: "지난 7일", past_month: "지난 30일", next_week: "앞으로 7일", before: "이전", after: "이후" };
+  function filterLabel(pr, f) {
+    const v = f.value == null ? "" : String(f.value);
+    switch (f.op) {
+      case "is": return pr.type === "checkbox" || (pr.type === "formula" && pr.formula.fn === "is_done") ? (v === "true" ? "체크됨" : "체크 안 됨") : (v || "—");
+      case "is_not": return "≠ " + (v || "—");
+      case "contains": return `“${v}” 포함`;
+      case "on": return v || "—";
+      case "before": return (v || "—") + " 이전";
+      case "after": return (v || "—") + " 이후";
+      default: return OPL[f.op] || f.op;
+    }
   }
 
   /* ───────── 데이터베이스 ───────── */
@@ -248,26 +310,17 @@
           <button type="button" class="pl-icon-btn" data-act="icon" data-id="${d.id}">${d.icon ? esc(d.icon) : '<span class="pl-icon-empty">＋</span>'}</button>
           <h1 class="pl-title pl-title--db" contenteditable="true" data-ph="제목 없음" data-dbtitle="${d.id}">${esc(d.title)}</h1>
         </div>
-        <div class="pl-viewbar">
-          <div class="pl-viewtabs">${d.views.map((v) => `<button type="button" class="pl-vtab${v.id === view.id ? " is-on" : ""}" data-view-tab="${v.id}">${viewIcon(v.type)} ${esc(v.name)}</button>`).join("")}<button type="button" class="pl-vtab pl-vtab--add" data-act="add-view" title="보기 추가">+</button></div>
-          <div class="pl-viewtools">
-            <input class="pl-search" placeholder="검색…" value="${escAttr(uiState.search)}" data-act="search"/>
-            <button type="button" class="pl-tool pl-tool--sm${view.filters.length ? " is-on" : ""}" data-act="filter">필터${view.filters.length ? " " + view.filters.length : ""}</button>
-            <button type="button" class="pl-tool pl-tool--sm${view.sort ? " is-on" : ""}" data-act="sort">정렬</button>
-            <button type="button" class="pl-tool pl-tool--sm" data-act="props">속성</button>
-            <button type="button" class="pl-tool pl-tool--sm" data-act="view-menu">⋯</button>
-            <button type="button" class="pl-tool pl-tool--sm pl-tool--primary" data-act="new-row" data-db="${d.id}">+ 새로 만들기</button>
-          </div>
-        </div>
+        ${viewbarHtml(d, view, false)}
         <div class="pl-viewbody">${viewBodyHtml(d, view, {})}</div>
       </section>`;
+    const s = root.querySelector(".pl-db .pl-search"); if (s && uiState.searchOpen === d.id) { s.focus(); s.setSelectionRange(s.value.length, s.value.length); }
   }
-  const viewIcon = (t) => ({ table: "▦", board: "▥", calendar: "▤", gallery: "▣", list: "☰" }[t] || "▦");
+  const viewIcon = (t) => ic(ICONS[t] ? t : "table");
   function visibleProps(d, view) { return d.props.filter((p) => !view.hidden.includes(p.id) && !p.hidden); }
   function filteredPages(d, view, opts) {
     const cx = ctx();
     let list = pagesOf(d.id);
-    const q = (opts && opts.compact ? "" : uiState.search).trim().toLowerCase();
+    const q = (uiState.searchDb === d.id ? uiState.search : "").trim().toLowerCase();
     if (q) list = list.filter((p) => titleOf(p).toLowerCase().includes(q) || d.props.some((pr) => { const v = p.props[pr.id]; return (typeof v === "string" && v.toLowerCase().includes(q)) || (Array.isArray(v) && v.some((x) => String(x).toLowerCase().includes(q))); }) || p.blocks.some((b) => C.htmlToText(b.text).toLowerCase().includes(q)));
     for (const f of view.filters) { const pr = d.props.find((p) => p.id === f.propId); if (!pr) continue; list = list.filter((p) => matchFilter(C.pageValue(p, pr, cx), pr, f)); }
     const sort = view.sort && d.props.find((p) => p.id === view.sort.propId) ? view.sort : null;
@@ -288,6 +341,11 @@
       case "after": return !!(v && v.start && v.start > val);
       case "on": return !!(v && v.start && v.start === val);
       case "today": return !!(v && v.start && v.start === todayISO());
+      case "this_week": { if (!v || !v.start) return false; const a = weekStartISO(todayISO()); return v.start >= a && v.start <= addDaysISO(a, 6); }
+      case "this_month": return !!(v && v.start && v.start.slice(0, 7) === todayISO().slice(0, 7));
+      case "past_week": { if (!v || !v.start) return false; const t = todayISO(); return v.start >= addDaysISO(t, -7) && v.start <= t; }
+      case "past_month": { if (!v || !v.start) return false; const t = todayISO(); return v.start >= addDaysISO(t, -30) && v.start <= t; }
+      case "next_week": { if (!v || !v.start) return false; const t = todayISO(); return v.start >= t && v.start <= addDaysISO(t, 7); }
       default: return true;
     }
   }
@@ -310,43 +368,55 @@
     const rows = shown.map((p) => `<tr data-row="${p.id}">${props.map((pr) => pr.type === "title"
       ? `<td class="pl-cell pl-cell--title" data-page="${p.id}" data-prop="${pr.id}"><span class="pl-row-icon">${p.icon ? esc(p.icon) : ""}</span><span class="pl-cell-title" contenteditable="true" data-rowtitle="${p.id}">${esc(p.title)}</span><a class="pl-open" href="${hashFor(p)}" title="열기">열기</a></td>`
       : `<td class="pl-cell" data-page="${p.id}" data-prop="${pr.id}" data-ro="${isReadOnly(pr) ? 1 : 0}">${cellHtml(p, pr, cx)}</td>`).join("")}</tr>`).join("");
+    if (!list.length && view.filters.length) return `<div class="pl-tablewrap"><table class="pl-table"><thead><tr>${head}<th class="pl-th-add" data-act="add-prop" data-db="${d.id}" title="속성 추가">+</th></tr></thead></table>
+      <div class="pl-filtered-empty"><button type="button" class="pl-tool pl-tool--sm" data-act="filter">${ic("filter")} 필터 편집하기</button><button type="button" class="pl-tool pl-tool--sm" data-act="new-row" data-db="${d.id}">+ 새 페이지</button></div></div>`;
     return `<div class="pl-tablewrap"><table class="pl-table"><thead><tr>${head}<th class="pl-th-add" data-act="add-prop" data-db="${d.id}" title="속성 추가">+</th></tr></thead><tbody>${rows}</tbody>
-      <tfoot><tr><td colspan="${props.length + 1}"><button type="button" class="pl-newrow" data-act="new-row" data-db="${d.id}">+ 새로 만들기</button><span class="pl-count">${list.length}개${list.length > shown.length ? ` · ${shown.length}개 표시` : ""}</span>${list.length > shown.length ? (opts && opts.compact ? `<a class="pl-more" href="${hashFor(d, view.id)}">전체 보기</a>` : `<button type="button" class="pl-more" data-act="more">더 보기</button>`) : ""}</td></tr></tfoot></table></div>`;
+      <tfoot><tr><td colspan="${props.length + 1}"><button type="button" class="pl-newrow" data-act="new-row" data-db="${d.id}">+ 새 페이지</button><span class="pl-count">${list.length}개${list.length > shown.length ? ` · ${shown.length}개 표시` : ""}</span>${list.length > shown.length ? (opts && opts.compact ? `<a class="pl-more" href="${hashFor(d, view.id)}">전체 보기</a>` : `<button type="button" class="pl-more" data-act="more">더 보기</button>`) : ""}</td></tr></tfoot></table></div>`;
   }
+  const GROUPABLE = ["select", "status", "multi_select"];
   function boardHtml(d, view, list) {
     const cx = ctx();
-    let gp = d.props.find((p) => p.id === view.groupBy && (p.type === "select" || p.type === "status"));
-    if (!gp) gp = d.props.find((p) => p.type === "status") || d.props.find((p) => p.type === "select");
+    let gp = d.props.find((p) => p.id === view.groupBy && GROUPABLE.includes(p.type));
+    if (!gp) gp = d.props.find((p) => p.type === "status") || d.props.find((p) => p.type === "select") || d.props.find((p) => p.type === "multi_select");
     if (!gp) return `<div class="pl-empty">보드로 보려면 선택·상태 속성이 하나 있어야 합니다. 「속성」에서 추가하세요.</div>`;
+    const multi = gp.type === "multi_select";
     const props = visibleProps(d, view).filter((p) => p.type !== "title" && p.id !== gp.id).slice(0, 4);
-    const cols = [{ name: "", color: "default" }].concat(gp.options);
-    const col = (o) => {
-      const mine = list.filter((p) => (p.props[gp.id] || "") === o.name);
-      return `<div class="pl-col" data-col="${escAttr(o.name)}"><div class="pl-col-head"><span class="pl-tag pl-c-${o.color}">${o.name ? esc(o.name) : "값 없음"}</span><span class="pl-count">${mine.length}</span></div>
-        ${mine.map((p) => `<div class="pl-card" draggable="true" data-card="${p.id}" data-row="${p.id}"><a class="pl-card-title" href="${hashFor(p)}">${p.icon ? esc(p.icon) + " " : ""}${esc(titleOf(p))}</a>${props.map((pr) => { const h = cellHtml(p, pr, cx); return h ? `<div class="pl-card-prop">${h}</div>` : ""; }).join("")}</div>`).join("")}
-        <button type="button" class="pl-newrow" data-act="new-row" data-db="${d.id}" data-preset-prop="${gp.id}" data-preset-val="${escAttr(o.name)}">+ 새로 만들기</button></div>`;
-    };
-    return `<div class="pl-board" data-group="${gp.id}">${cols.map(col).join("")}<button type="button" class="pl-col-add" data-act="add-option" data-db="${d.id}" data-prop="${gp.id}">+ 그룹</button></div>`;
+    const inGroup = (p, name) => { const v = p.props[gp.id]; return multi ? (name ? (v || []).includes(name) : !(v || []).length) : (v || "") === name; };
+    // 값 없음 열은 비어 있으면 숨긴다 (노션과 같게)
+    const cols = [{ name: "", color: "default" }].concat(gp.options).map((o) => ({ o, mine: list.filter((p) => inGroup(p, o.name)) })).filter((c) => c.o.name || c.mine.length);
+    const card = (p) => `<div class="pl-card" draggable="true" data-card="${p.id}" data-row="${p.id}"><a class="pl-card-title" href="${hashFor(p)}">${p.icon ? `<span class="pl-card-ic">${esc(p.icon)}</span>` : ""}<span>${esc(titleOf(p))}</span></a>${props.map((pr) => { const h = cellHtml(p, pr, cx); return h ? `<div class="pl-card-prop">${h}</div>` : ""; }).join("")}</div>`;
+    const col = ({ o, mine }) => `<div class="pl-col" data-col="${escAttr(o.name)}"><div class="pl-col-head"><span class="pl-tag pl-c-${o.color}">${o.name ? esc(o.name) : "값 없음"}</span><span class="pl-col-n">${mine.length}</span></div>
+        ${mine.map(card).join("")}
+        <button type="button" class="pl-newrow pl-newrow--col" data-act="new-row" data-db="${d.id}" data-preset-prop="${gp.id}" data-preset-val="${escAttr(o.name)}">+ 새 페이지</button></div>`;
+    return `<div class="pl-board" data-group="${gp.id}">${cols.map(col).join("")}<button type="button" class="pl-col-add" data-act="add-option" data-db="${d.id}" data-prop="${gp.id}">+ 신규 그룹</button></div>`;
   }
   function calendarHtml(d, view, list) {
     let dp = d.props.find((p) => p.id === view.dateProp && p.type === "date") || d.props.find((p) => p.type === "date");
     if (!dp) return `<div class="pl-empty">캘린더로 보려면 날짜 속성이 하나 있어야 합니다.</div>`;
     const today = todayISO();
-    const ym = /^\d{4}-\d{2}$/.test(uiState.calMonth) ? uiState.calMonth : today.slice(0, 7);
-    const [Y, M] = ym.split("-").map(Number);
-    const first = new Date(Y, M - 1, 1); const startDow = first.getDay(); const days = new Date(Y, M, 0).getDate();
+    const week = view.mode === "week";
     const z = (n) => String(n).padStart(2, "0");
-    const byDay = new Map();
-    for (const p of list) { const v = p.props[dp.id]; if (!v || !v.start) continue; const s = v.start, e = v.end && v.end > s ? v.end : s; let cur = s; let guard = 0; while (cur <= e && guard++ < 62) { if (cur.startsWith(ym)) { if (!byDay.has(cur)) byDay.set(cur, []); byDay.get(cur).push(p); } const dt = new Date(cur + "T00:00:00"); dt.setDate(dt.getDate() + 1); cur = `${dt.getFullYear()}-${z(dt.getMonth() + 1)}-${z(dt.getDate())}`; } }
-    const cells = [];
-    const prevDays = new Date(Y, M - 1, 0).getDate();
-    for (let i = 0; i < startDow; i++) cells.push(`<div class="pl-day is-out"><div class="pl-day-n">${prevDays - startDow + 1 + i}</div></div>`);
-    for (let dd = 1; dd <= days; dd++) {
-      const iso = `${Y}-${z(M)}-${z(dd)}`; const ps = byDay.get(iso) || [];
-      cells.push(`<div class="pl-day${iso === today ? " is-today" : ""}" data-day="${iso}"><div class="pl-day-n">${dd}</div><div class="pl-day-items">${ps.slice(0, 4).map((p) => `<a class="pl-chip" href="${hashFor(p)}" data-row="${p.id}" title="${escAttr(titleOf(p))}">${p.icon ? esc(p.icon) + " " : ""}${esc(titleOf(p))}${chipSub(d, p)}</a>`).join("")}${ps.length > 4 ? `<span class="pl-chip pl-chip--more" data-act="day-more" data-day="${iso}">+${ps.length - 4}</span>` : ""}</div><button type="button" class="pl-day-add" data-act="new-row" data-db="${d.id}" data-preset-prop="${dp.id}" data-preset-val="${iso}" title="이 날에 추가">+</button></div>`);
+    // 보여줄 날짜 목록 — 월이면 앞뒤 달 며칠까지, 주면 일요일부터 7일
+    const dayList = []; let label;
+    if (week) {
+      const start = weekStartISO(/^\d{4}-\d{2}-\d{2}$/.test(uiState.calWeek) ? uiState.calWeek : today);
+      for (let i = 0; i < 7; i++) dayList.push({ iso: addDaysISO(start, i), out: false });
+      const e = dayList[6].iso; label = `${Number(start.slice(5, 7))}월 ${Number(start.slice(8))}일 – ${Number(e.slice(5, 7))}월 ${Number(e.slice(8))}일`;
+    } else {
+      const ym = /^\d{4}-\d{2}$/.test(uiState.calMonth) ? uiState.calMonth : today.slice(0, 7);
+      const [Y, M] = ym.split("-").map(Number); const firstIso = `${ym}-01`; const startDow = new Date(firstIso + "T00:00:00").getDay(); const days = new Date(Y, M, 0).getDate();
+      for (let i = startDow; i > 0; i--) dayList.push({ iso: addDaysISO(firstIso, -i), out: true });
+      for (let dd = 1; dd <= days; dd++) dayList.push({ iso: `${ym}-${z(dd)}`, out: false });
+      let tail = dayList[dayList.length - 1].iso; while (dayList.length % 7) { tail = addDaysISO(tail, 1); dayList.push({ iso: tail, out: true }); }
+      label = `${Y}년 ${M}월`;
     }
-    while (cells.length % 7) cells.push(`<div class="pl-day is-out"></div>`);
-    return `<div class="pl-cal" data-dateprop="${dp.id}"><div class="pl-cal-head"><button type="button" class="pl-tool pl-tool--sm" data-act="cal-nav" data-dir="-1">‹</button><span class="pl-cal-month">${Y}년 ${M}월</span><button type="button" class="pl-tool pl-tool--sm" data-act="cal-nav" data-dir="1">›</button><button type="button" class="pl-tool pl-tool--sm" data-act="cal-today">오늘</button><span class="pl-count">${list.length}개</span></div>
+    const want = new Set(dayList.map((x) => x.iso)); const lo = dayList[0].iso, hi = dayList[dayList.length - 1].iso;
+    const byDay = new Map();
+    for (const p of list) { const v = p.props[dp.id]; if (!v || !v.start) continue; const s = v.start, e = v.end && v.end > s ? v.end : s; if (e < lo || s > hi) continue; let cur = s < lo ? lo : s; let guard = 0; while (cur <= e && cur <= hi && guard++ < 62) { if (want.has(cur)) { if (!byDay.has(cur)) byDay.set(cur, []); byDay.get(cur).push(p); } cur = addDaysISO(cur, 1); } }
+    const max = week ? 12 : 4;
+    const cells = dayList.map(({ iso, out }) => { const ps = byDay.get(iso) || []; const dd = Number(iso.slice(8));
+      return `<div class="pl-day${out ? " is-out" : ""}${iso === today ? " is-today" : ""}" data-day="${iso}"><div class="pl-day-n">${out && dd === 1 ? `${Number(iso.slice(5, 7))}월 ` : ""}${dd}</div><div class="pl-day-items">${ps.slice(0, max).map((p) => `<a class="pl-chip" href="${hashFor(p)}" data-row="${p.id}" title="${escAttr(titleOf(p))}">${p.icon ? esc(p.icon) + " " : ""}${esc(titleOf(p))}${chipSub(d, p)}</a>`).join("")}${ps.length > max ? `<span class="pl-chip pl-chip--more" data-act="day-more" data-day="${iso}">+${ps.length - max}</span>` : ""}</div><button type="button" class="pl-day-add" data-act="new-row" data-db="${d.id}" data-preset-prop="${dp.id}" data-preset-val="${iso}" title="이 날에 추가">+</button></div>`; });
+    return `<div class="pl-cal${week ? " pl-cal--week" : ""}" data-dateprop="${dp.id}"><div class="pl-cal-head"><span class="pl-cal-month">${label}</span><span class="pl-count">${list.length}개</span><span class="pl-cal-nav"><button type="button" class="pl-ibtn" data-act="cal-nav" data-dir="-1" title="이전">‹</button><button type="button" class="pl-tool pl-tool--sm" data-act="cal-today">오늘</button><button type="button" class="pl-ibtn" data-act="cal-nav" data-dir="1" title="다음">›</button></span></div>
       <div class="pl-cal-dow">${["일", "월", "화", "수", "목", "금", "토"].map((x) => `<div>${x}</div>`).join("")}</div><div class="pl-cal-grid">${cells.join("")}</div></div>`;
   }
   // 캘린더 칩 밑에 붙는 짧은 요약 — 일기면 기분, 할 일이면 상태
@@ -358,7 +428,7 @@
   function galleryHtml(d, view, list) {
     const cx = ctx(); const props = visibleProps(d, view).filter((p) => p.type !== "title").slice(0, 5);
     return `<div class="pl-gallery">${list.map((p) => { const snippet = p.blocks.map((b) => C.htmlToText(b.text)).filter((t) => t.trim()).slice(0, 3).join(" · ").slice(0, 140); return `<a class="pl-gcard" href="${hashFor(p)}" data-row="${p.id}"><div class="pl-gcard-title">${p.icon ? esc(p.icon) + " " : ""}${esc(titleOf(p))}</div>${snippet ? `<div class="pl-gcard-snip">${esc(snippet)}</div>` : ""}<div class="pl-gcard-props">${props.map((pr) => { const h = cellHtml(p, pr, cx); return h ? `<div class="pl-gcard-prop"><span class="pl-gcard-pn">${esc(pr.name)}</span>${h}</div>` : ""; }).join("")}</div></a>`; }).join("")}
-      <button type="button" class="pl-gcard pl-gcard--new" data-act="new-row" data-db="${d.id}">+ 새로 만들기</button></div>`;
+      <button type="button" class="pl-gcard pl-gcard--new" data-act="new-row" data-db="${d.id}">+ 새 페이지</button></div>`;
   }
   function listHtml(d, view, list) {
     const cx = ctx(); const props = visibleProps(d, view).filter((p) => p.type !== "title").slice(0, 3);
@@ -567,8 +637,8 @@
   /* ───────── 보기 관리 ───────── */
   function viewMenu(d, view, anchor) {
     popover(anchor, `<input class="pl-pop-in" value="${escAttr(view.name)}" autofocus/><div class="pl-pop-row"><label>유형</label><select data-vtype>${C.VIEW_TYPES.map((t) => `<option value="${t}"${view.type === t ? " selected" : ""}>${{ table: "표", board: "보드", calendar: "캘린더", gallery: "갤러리", list: "목록" }[t]}</option>`).join("")}</select></div>
-      ${view.type === "board" ? `<div class="pl-pop-row"><label>그룹 기준</label><select data-groupby>${d.props.filter((p) => p.type === "select" || p.type === "status").map((p) => `<option value="${p.id}"${view.groupBy === p.id ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select></div>` : ""}
-      ${view.type === "calendar" ? `<div class="pl-pop-row"><label>날짜 기준</label><select data-dateprop>${d.props.filter((p) => p.type === "date").map((p) => `<option value="${p.id}"${view.dateProp === p.id ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select></div>` : ""}
+      ${view.type === "board" ? `<div class="pl-pop-row"><label>그룹 기준</label><select data-groupby>${d.props.filter((p) => GROUPABLE.includes(p.type)).map((p) => `<option value="${p.id}"${view.groupBy === p.id ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select></div>` : ""}
+      ${view.type === "calendar" ? `<div class="pl-pop-row"><label>날짜 기준</label><select data-dateprop>${d.props.filter((p) => p.type === "date").map((p) => `<option value="${p.id}"${view.dateProp === p.id ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select></div><div class="pl-pop-row"><label>단위</label><select data-cmode><option value="month"${view.mode !== "week" ? " selected" : ""}>월</option><option value="week"${view.mode === "week" ? " selected" : ""}>주</option></select></div>` : ""}
       <div class="pl-pop-actions"><button type="button" class="pl-tool pl-tool--sm" data-dup>복제</button><button type="button" class="pl-tool pl-tool--sm pl-tool--danger" data-del ${d.views.length < 2 ? "disabled" : ""}>보기 삭제</button></div>`, (el) => {
       const inp = el.querySelector("input");
       inp.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && !ev.isComposing) { ev.preventDefault(); view.name = inp.value.trim() || view.name; touch(d); closePop(); render(); } if (ev.key === "Escape") closePop(); });
@@ -576,6 +646,7 @@
       el.querySelector("[data-vtype]").addEventListener("change", (ev) => { view.type = ev.target.value; if (view.type === "board" && !view.groupBy) { const g = d.props.find((p) => p.type === "status") || d.props.find((p) => p.type === "select"); view.groupBy = g ? g.id : ""; } if (view.type === "calendar" && !view.dateProp) { const dp = d.props.find((p) => p.type === "date"); view.dateProp = dp ? dp.id : ""; } touch(d); closePop(); render(); });
       const g = el.querySelector("[data-groupby]"); if (g) g.addEventListener("change", () => { view.groupBy = g.value; touch(d); render(); });
       const dp = el.querySelector("[data-dateprop]"); if (dp) dp.addEventListener("change", () => { view.dateProp = dp.value; touch(d); render(); });
+      const cm = el.querySelector("[data-cmode]"); if (cm) cm.addEventListener("change", () => { view.mode = cm.value; touch(d); render(); });
       el.querySelector("[data-dup]").addEventListener("click", () => { const nv = C.normView({ ...view, id: "", name: view.name + " 사본" }); d.views.push(nv); touch(d); closePop(); api.go(hashFor(d, nv.id)); });
       el.querySelector("[data-del]").addEventListener("click", () => { if (d.views.length < 2) return; d.views = d.views.filter((v) => v !== view); touch(d); closePop(); api.go(hashFor(d, d.views[0].id)); });
     });
@@ -586,15 +657,15 @@
     });
   }
   function filterMenu(d, view, anchor) {
-    const OPS = { text: ["contains", "is", "is_not", "is_empty", "is_not_empty"], select: ["is", "is_not", "is_empty", "is_not_empty"], date: ["on", "today", "before", "after", "is_empty", "is_not_empty"], checkbox: ["is"], number: ["is", "is_not", "is_empty", "is_not_empty"], rel: ["contains", "is_empty", "is_not_empty"] };
-    const OPL = { contains: "포함", is: "같음", is_not: "같지 않음", is_empty: "비어 있음", is_not_empty: "비어 있지 않음", on: "날짜가", today: "오늘", before: "이전", after: "이후" };
+    const OPS = { text: ["contains", "is", "is_not", "is_empty", "is_not_empty"], select: ["is", "is_not", "is_empty", "is_not_empty"], date: ["today", "this_week", "this_month", "past_week", "past_month", "next_week", "on", "before", "after", "is_empty", "is_not_empty"], checkbox: ["is"], number: ["is", "is_not", "is_empty", "is_not_empty"], rel: ["contains", "is_empty", "is_not_empty"] };
+    const reopen = () => filterMenu(d, view, anchorFor(d, "filter") || anchor);
     const kindOf = (p) => p.type === "select" || p.type === "status" || p.type === "multi_select" ? "select" : p.type === "date" ? "date" : p.type === "checkbox" || (p.type === "formula" && p.formula.fn === "is_done") ? "checkbox" : p.type === "number" || p.type === "rollup" || p.type === "formula" ? "number" : p.type === "relation" ? "rel" : "text";
-    const row = (f, i) => { const pr = d.props.find((p) => p.id === f.propId); if (!pr) return ""; const k = kindOf(pr); const needsVal = !["is_empty", "is_not_empty", "today"].includes(f.op); let valHtml = "";
+    const row = (f, i) => { const pr = d.props.find((p) => p.id === f.propId); if (!pr) return ""; const k = kindOf(pr); const needsVal = !["is_empty", "is_not_empty", "today", "this_week", "this_month", "past_week", "past_month", "next_week"].includes(f.op); let valHtml = "";
       if (needsVal) { if (k === "select") valHtml = `<select data-fval="${i}"><option value="">—</option>${pr.options.map((o) => `<option value="${escAttr(o.name)}"${f.value === o.name ? " selected" : ""}>${esc(o.name)}</option>`).join("")}</select>`; else if (k === "checkbox") valHtml = `<select data-fval="${i}"><option value="true"${String(f.value) === "true" ? " selected" : ""}>체크됨</option><option value="false"${String(f.value) === "false" ? " selected" : ""}>체크 안 됨</option></select>`; else if (k === "date") valHtml = `<input type="date" data-fval="${i}" value="${escAttr(f.value)}"/>`; else valHtml = `<input data-fval="${i}" value="${escAttr(f.value)}" placeholder="값"/>`; }
       return `<div class="pl-frow"><span class="pl-frow-name">${esc(pr.name)}</span><select data-fop="${i}">${OPS[k].map((o) => `<option value="${o}"${f.op === o ? " selected" : ""}>${OPL[o]}</option>`).join("")}</select>${valHtml}<button type="button" class="pl-opt-edit" data-fdel="${i}" title="필터 지우기">✕</button></div>`; };
     popover(anchor, `<div class="pl-pop-lbl">필터</div>${view.filters.map(row).join("") || '<div class="pl-muted">필터가 없습니다</div>'}<div class="pl-pop-row"><label>추가</label><select data-fadd><option value="">속성 고르기…</option>${d.props.map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join("")}</select></div>`, (el) => {
-      el.querySelector("[data-fadd]").addEventListener("change", (ev) => { const pr = d.props.find((p) => p.id === ev.target.value); if (!pr) return; view.filters.push({ propId: pr.id, op: OPS[kindOf(pr)][0], value: kindOf(pr) === "checkbox" ? "true" : "" }); touch(d); closePop(); render(); filterMenu(d, view, root.querySelector('[data-act="filter"]') || anchor); });
-      el.querySelectorAll("[data-fop]").forEach((s) => s.addEventListener("change", () => { view.filters[Number(s.dataset.fop)].op = s.value; touch(d); closePop(); render(); filterMenu(d, view, root.querySelector('[data-act="filter"]') || anchor); }));
+      el.querySelector("[data-fadd]").addEventListener("change", (ev) => { const pr = d.props.find((p) => p.id === ev.target.value); if (!pr) return; view.filters.push({ propId: pr.id, op: OPS[kindOf(pr)][0], value: kindOf(pr) === "checkbox" ? "true" : "" }); touch(d); closePop(); render(); reopen(); });
+      el.querySelectorAll("[data-fop]").forEach((s) => s.addEventListener("change", () => { view.filters[Number(s.dataset.fop)].op = s.value; touch(d); closePop(); render(); reopen(); }));
       el.querySelectorAll("[data-fval]").forEach((s) => s.addEventListener(s.tagName === "SELECT" || s.type === "date" ? "change" : "input", () => { view.filters[Number(s.dataset.fval)].value = s.value; touch(d); renderBodyOnly(d, view); }));
       el.querySelectorAll("[data-fdel]").forEach((b) => b.addEventListener("click", () => { view.filters.splice(Number(b.dataset.fdel), 1); touch(d); closePop(); render(); }));
     }, { wide: true });
@@ -609,20 +680,26 @@
     popover(anchor, `<div class="pl-pop-lbl">이 보기에 표시할 속성</div><div class="pl-opts pl-opts--tall">${d.props.map((p) => `<div class="pl-opt" data-pvis="${p.id}"><span class="pl-ptype">${typeIcon(p.type)}</span>${esc(p.name)}<span class="pl-opt-chk">${view.hidden.includes(p.id) ? "○" : "●"}</span><button type="button" class="pl-opt-edit" data-pedit="${p.id}">⋯</button></div>`).join("")}</div><button type="button" class="pl-pop-link" data-padd>+ 속성 추가</button>`, (el) => {
       el.addEventListener("click", (ev) => {
         const e = ev.target.closest("[data-pedit]"); if (e) { const pr = d.props.find((p) => p.id === e.dataset.pedit); propMenu(d, pr, anchor); return; }
-        const o = ev.target.closest("[data-pvis]"); if (o) { const id = o.dataset.pvis; if (d.props.find((p) => p.id === id).type === "title") return; view.hidden = view.hidden.includes(id) ? view.hidden.filter((x) => x !== id) : view.hidden.concat(id); touch(d); render(); propsMenu(d, view, root.querySelector('[data-act="props"]') || anchor); return; }
+        const o = ev.target.closest("[data-pvis]"); if (o) { const id = o.dataset.pvis; if (d.props.find((p) => p.id === id).type === "title") return; view.hidden = view.hidden.includes(id) ? view.hidden.filter((x) => x !== id) : view.hidden.concat(id); touch(d); render(); propsMenu(d, view, anchorFor(d, "props") || anchor); return; }
         if (ev.target.closest("[data-padd]")) addPropFlow(d, anchor);
       });
     });
   }
-  function renderBodyOnly(d, view) { const body = root.querySelector(".pl-db .pl-viewbody"); if (body) body.innerHTML = viewBodyHtml(d, view, {}); else render(); }
+  // 보기 본문과 칩 줄만 다시 그린다 — 팝오버·검색창의 초점을 잃지 않으려고
+  function renderBodyOnly(d, view) {
+    const hosts = hostsOf(d).filter((h) => viewOfHost(h, d) === view);
+    if (!hosts.length) return render();
+    for (const h of hosts) { const body = h.querySelector(".pl-viewbody"); if (body) body.innerHTML = viewBodyHtml(d, view, { compact: h.classList.contains("pl-dbblock") }); const chips = h.querySelector(".pl-chips"); if (chips) chips.innerHTML = chipsHtml(d, view); h.querySelectorAll('.pl-viewtools [data-act="filter"], .pl-viewtools [data-act="sort"]').forEach((b) => b.classList.toggle("is-on", b.dataset.act === "filter" ? view.filters.length > 0 : !!view.sort)); }
+  }
+  function rerenderHost(host) { if (host.classList.contains("pl-dbblock")) renderInlineDb(host); else render(); }
 
   /* ───────── 만들기 · 지우기 ───────── */
-  function newPage(d, preset, title) {
+  function newPage(d, preset, title, noTemplate) {
     const p = C.blankPage(d ? d.id : "", d ? d.id : (nav.kind === "page" ? nav.id : homeId));
     if (title) p.title = title;
     if (d) {
       for (const pr of d.props) { if (pr.type === "checkbox") p.props[pr.id] = false; }
-      if (d.template && d.template.length) p.blocks = d.template.map((b) => C.normBlock({ ...b, id: "", checked: false }));
+      if (d.template && d.template.length && !noTemplate) p.blocks = d.template.map((b) => C.normBlock({ ...b, id: "", checked: false }));
       if (preset) for (const [k, v] of Object.entries(preset)) { const pr = d.props.find((x) => x.id === k); if (!pr) continue; if (pr.type === "date") p.props[k] = { start: v, end: "" }; else if (pr.type === "multi_select") p.props[k] = v ? [v] : []; else p.props[k] = v; }
       p.order = pagesOf(d.id).length;
     }
@@ -834,7 +911,7 @@
     root.addEventListener("dragleave", (ev) => { const bl = ev.target.closest && ev.target.closest("[data-block]"); if (bl && !bl.contains(ev.relatedTarget)) bl.classList.remove("pl-drop-before", "pl-drop-after"); });
     root.addEventListener("drop", (ev) => {
       if (dragBid) { const bl = ev.target.closest && ev.target.closest("[data-block]"); const p = activePage(); root.querySelectorAll(".pl-drop-before,.pl-drop-after").forEach((x) => x.classList.remove("pl-drop-before", "pl-drop-after")); if (bl && p && bl.dataset.block !== dragBid) { ev.preventDefault(); const from = p.blocks.findIndex((b) => b.id === dragBid); const b = p.blocks[from]; p.blocks.splice(from, 1); let to = p.blocks.findIndex((x) => x.id === bl.dataset.block); const r = bl.getBoundingClientRect(); if (ev.clientY >= r.top + r.height / 2) to++; p.blocks.splice(to, 0, b); touch(p); rerenderBlocks(p, null); } dragBid = null; return; }
-      if (dragCard) { const col = ev.target.closest && ev.target.closest("[data-col]"); root.querySelectorAll(".pl-col.is-over").forEach((x) => x.classList.remove("is-over")); if (col) { ev.preventDefault(); const board = col.closest("[data-group]"); const p = get(dragCard); const d = p && get(p.dbId); const pr = d && d.props.find((x) => x.id === board.dataset.group); if (p && pr) { setValue(p, pr, col.dataset.col); render(); } } dragCard = null; }
+      if (dragCard) { const col = ev.target.closest && ev.target.closest("[data-col]"); root.querySelectorAll(".pl-col.is-over").forEach((x) => x.classList.remove("is-over")); if (col) { ev.preventDefault(); const board = col.closest("[data-group]"); const p = get(dragCard); const d = p && get(p.dbId); const pr = d && d.props.find((x) => x.id === board.dataset.group); if (p && pr) { setValue(p, pr, pr.type === "multi_select" ? (col.dataset.col ? [col.dataset.col] : []) : col.dataset.col); render(); } } dragCard = null; }
     });
     root.addEventListener("dragend", () => { dragBid = null; dragCard = null; root.querySelectorAll(".pl-drop-before,.pl-drop-after,.is-over").forEach((x) => x.classList.remove("pl-drop-before", "pl-drop-after", "is-over")); });
   }
@@ -845,7 +922,13 @@
     const h = t.closest("[data-drag]"); if (h) { const p = activePage(); const b = p && p.blocks.find((x) => x.id === h.dataset.drag); if (b) blockMenu(p, b, h); return; }
     const tg = t.closest("[data-toggle]"); if (tg) { const p = activePage(); const b = p.blocks.find((x) => x.id === tg.dataset.toggle); b.open = !b.open; touch(p); rerenderBlocks(p, null); return; }
     const ci = t.closest("[data-callout-icon]"); if (ci) { const p = activePage(); const b = p.blocks.find((x) => x.id === ci.dataset.calloutIcon); const v = prompt("아이콘(이모지)", b.icon || "💡"); if (v != null) { b.icon = v.trim() || "💡"; touch(p); rerenderBlocks(p, null); } return; }
-    const vt = t.closest("[data-view-tab]"); if (vt) { const d = get(root.querySelector(".pl-db").dataset.db); if (vt.classList.contains("is-on")) viewMenu(d, d.views.find((v) => v.id === vt.dataset.viewTab), vt); else api.go(hashFor(d, vt.dataset.viewTab)); return; }
+    const vt = t.closest("[data-view-tab]"); if (vt) {
+      const host = hostOf(vt); const d = get(host.dataset.db); const vid = vt.dataset.viewTab;
+      if (vt.classList.contains("is-on")) { viewMenu(d, d.views.find((v) => v.id === vid), vt); return; }
+      if (host.classList.contains("pl-dbblock")) { const p = activePage(); const b = p && (p.blocks.find((x) => x.type === "database" && x.dbId === d.id && (x.viewId || "") === (host.dataset.view || "")) || p.blocks.find((x) => x.type === "database" && x.dbId === d.id)); if (b) { b.viewId = vid; touch(p); } host.dataset.view = vid; renderInlineDb(host); }
+      else api.go(hashFor(d, vid));
+      return;
+    }
     const iv = t.closest("[data-inline-view]"); if (iv) { const blk = iv.closest(".pl-dbblock"); const p = activePage(); const b = p && p.blocks.find((x) => x.type === "database" && x.dbId === blk.dataset.db && (x.viewId || "") === (blk.dataset.view || "")) || (p && p.blocks.find((x) => x.type === "database" && x.dbId === blk.dataset.db)); if (b) { b.viewId = iv.dataset.inlineView; touch(p); } blk.dataset.view = iv.dataset.inlineView; renderInlineDb(blk); return; }
     const ph = t.closest("[data-prop-head]"); if (ph) { const d = get(ph.closest("[data-db]").dataset.db); propMenu(d, d.props.find((p) => p.id === ph.dataset.propHead), ph); return; }
     if (t.closest("a") && !t.closest(".pl-cell:not(.pl-cell--title)")) return; // 링크는 그대로
@@ -857,15 +940,20 @@
     if (a === "new-row") { const d = get(act.dataset.db); const preset = act.dataset.presetProp ? { [act.dataset.presetProp]: act.dataset.presetVal } : {}; const p = newPage(d, preset); if (nav.kind === "db" || act.closest(".pl-dbblock")) { render(); const te = root.querySelector(`[data-rowtitle="${CSS.escape(p.id)}"]`); if (te) { te.focus(); } else open(p); } else open(p); return; }
     if (a === "add-prop") { const d = get(act.dataset.db); addPropFlow(d, act); return; }
     if (a === "add-option") { const d = get(act.dataset.db); const pr = d.props.find((p) => p.id === act.dataset.prop); const n = prompt("새 그룹(옵션) 이름"); if (n && n.trim() && !pr.options.some((o) => o.name === n.trim())) { pr.options.push(C.normOption({ name: n.trim(), color: C.COLORS[1 + (pr.options.length % (C.COLORS.length - 1))], group: pr.type === "status" ? "todo" : undefined })); touch(d); render(); } return; }
-    if (a === "add-view") { const d = get(root.querySelector(".pl-db").dataset.db); addViewFlow(d, act); return; }
-    if (a === "view-menu") { const d = get(root.querySelector(".pl-db").dataset.db); viewMenu(d, currentView(d), act); return; }
-    if (a === "filter") { const d = get(root.querySelector(".pl-db").dataset.db); filterMenu(d, currentView(d), act); return; }
-    if (a === "sort") { const d = get(root.querySelector(".pl-db").dataset.db); sortMenu(d, currentView(d), act); return; }
-    if (a === "props") { const d = get(root.querySelector(".pl-db").dataset.db); propsMenu(d, currentView(d), act); return; }
+    if (a === "add-view") { const d = get(hostOf(act).dataset.db); addViewFlow(d, act); return; }
+    if (a === "view-menu") { const h = hostOf(act); const d = get(h.dataset.db); viewMenu(d, viewOfHost(h, d), act); return; }
+    if (a === "filter") { const h = hostOf(act); const d = get(h.dataset.db); filterMenu(d, viewOfHost(h, d), act); return; }
+    if (a === "sort") { const h = hostOf(act); const d = get(h.dataset.db); sortMenu(d, viewOfHost(h, d), act); return; }
+    if (a === "props") { const h = hostOf(act); const d = get(h.dataset.db); propsMenu(d, viewOfHost(h, d), act); return; }
+    if (a === "search-toggle") { const h = hostOf(act); const d = get(h.dataset.db); if (uiState.searchOpen === d.id) { uiState.searchOpen = ""; if (uiState.searchDb === d.id) { uiState.search = ""; uiState.searchDb = ""; } } else { uiState.searchOpen = d.id; } uiState.tablePage = 0; rerenderHost(h); return; }
+    if (a === "new-row-menu") { const d = get(act.dataset.db); popover(act, `<div class="pl-opts"><div class="pl-opt" data-nt="0">📄 새 페이지${d.template && d.template.length ? ' <span class="pl-muted">(템플릿 적용)</span>' : ""}</div><div class="pl-opt" data-nt="1">빈 페이지</div></div>`, (el) => el.addEventListener("click", (ev) => { const o = ev.target.closest("[data-nt]"); if (!o) return; closePop(); open(newPage(d, {}, "", o.dataset.nt === "1")); })); return; }
     if (a === "more") { uiState.tablePage++; render(); return; }
-    if (a === "cal-nav") { const d = get(root.querySelector("[data-db]").dataset.db); const cur = uiState.calMonth || todayISO().slice(0, 7); const [y, m] = cur.split("-").map(Number); const dt = new Date(y, m - 1 + Number(act.dataset.dir), 1); uiState.calMonth = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}`; if (nav.kind === "db") renderBodyOnly(d, currentView(d)); else render(); return; }
-    if (a === "cal-today") { uiState.calMonth = ""; render(); return; }
-    if (a === "day-more") { const d = get(root.querySelector("[data-db]").dataset.db); const v = currentView(d) || d.views[0]; const dp = d.props.find((p) => p.id === v.dateProp) || d.props.find((p) => p.type === "date"); const list = pagesOf(d.id).filter((p) => p.props[dp.id] && p.props[dp.id].start === act.dataset.day); popover(act, `<div class="pl-opts pl-opts--tall">${list.map((p) => `<a class="pl-opt" href="${hashFor(p)}">${p.icon ? esc(p.icon) + " " : ""}${esc(titleOf(p))}</a>`).join("")}</div>`); return; }
+    if (a === "cal-nav") { const h = hostOf(act); const d = get(h.dataset.db); const v = viewOfHost(h, d); const dir = Number(act.dataset.dir);
+      if (v.mode === "week") { uiState.calWeek = addDaysISO(weekStartISO(uiState.calWeek || todayISO()), dir * 7); }
+      else { const cur = uiState.calMonth || todayISO().slice(0, 7); const [y, m] = cur.split("-").map(Number); const dt = new Date(y, m - 1 + dir, 1); uiState.calMonth = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}`; }
+      renderBodyOnly(d, v); return; }
+    if (a === "cal-today") { uiState.calMonth = ""; uiState.calWeek = ""; const h = hostOf(act); const d = get(h.dataset.db); renderBodyOnly(d, viewOfHost(h, d)); return; }
+    if (a === "day-more") { const h = hostOf(act); const d = get(h.dataset.db); const v = viewOfHost(h, d); const dp = d.props.find((p) => p.id === v.dateProp) || d.props.find((p) => p.type === "date"); const list = pagesOf(d.id).filter((p) => p.props[dp.id] && p.props[dp.id].start === act.dataset.day); popover(act, `<div class="pl-opts pl-opts--tall">${list.map((p) => `<a class="pl-opt" href="${hashFor(p)}">${p.icon ? esc(p.icon) + " " : ""}${esc(titleOf(p))}</a>`).join("")}</div>`); return; }
     if (a === "icon") { const it = get(act.dataset.id); const v = prompt("아이콘(이모지). 비우면 없앱니다", it.icon || ""); if (v != null) { it.icon = v.trim().slice(0, 4); touch(it); render(); } return; }
     if (a === "delete-page") { const p = get(act.dataset.id); if (!p || !confirm(`「${titleOf(p)}」을 휴지통으로 보냅니다.`)) return; softDelete(p); api.toast("휴지통으로 보냈습니다"); api.go(p.dbId ? hashFor(get(p.dbId)) : "#planner"); return; }
     if (a === "delete-db") { const d = get(act.dataset.id); if (!d || !confirm(`데이터베이스 「${d.title}」과 그 안의 ${pagesOf(d.id).length}개 항목을 휴지통으로 보냅니다.`)) return; softDelete(d); api.go("#planner"); return; }
@@ -877,7 +965,7 @@
   }
   function onInput(ev) {
     const t = ev.target;
-    if (t.matches && t.matches("[data-act='search']")) { uiState.search = t.value; uiState.tablePage = 0; const d = get(root.querySelector(".pl-db").dataset.db); renderBodyOnly(d, currentView(d)); return; }
+    if (t.matches && t.matches("[data-act='search']")) { const h = hostOf(t); const d = get(h.dataset.db); uiState.search = t.value; uiState.searchDb = d.id; uiState.tablePage = 0; renderBodyOnly(d, viewOfHost(h, d)); return; }
     if (t.dataset && t.dataset.title) { const p = get(t.dataset.title); const v = t.textContent.replace(/\n/g, " "); if (p && p.title !== v) { p.title = v; touch(p); } return; }
     if (t.dataset && t.dataset.dbtitle) { const d = get(t.dataset.dbtitle); const v = t.textContent.replace(/\n/g, " "); if (d && d.title !== v) { d.title = v; touch(d); } return; }
     if (t.dataset && t.dataset.rowtitle) { const p = get(t.dataset.rowtitle); const v = t.textContent.replace(/\n/g, " "); if (p && p.title !== v) { p.title = v; touch(p); } return; }

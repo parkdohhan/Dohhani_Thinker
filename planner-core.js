@@ -134,6 +134,7 @@
       type: VIEW_TYPES.includes(v.type) ? v.type : "table",
       groupBy: str(v.groupBy),
       dateProp: str(v.dateProp),
+      mode: v.mode === "week" ? "week" : "month",
       sort: v.sort && isStr(v.sort.propId) ? { propId: v.sort.propId, dir: v.sort.dir === "desc" ? "desc" : "asc" } : null,
       filters: arr(v.filters).filter((f) => f && isStr(f.propId)).map((f) => ({ propId: f.propId, op: str(f.op) || "is", value: f.value == null ? "" : f.value })),
       hidden: arr(v.hidden).filter(isStr),
@@ -756,11 +757,38 @@
       const dateP = db.props.find((p) => p.type === "date"), statusP = db.props.find((p) => p.type === "status") || (db.rows.length <= 300 ? db.props.find((p) => p.type === "select") : null);
       const views = [];
       const isDiary = db.rows.length > 300 && dateP;
-      if (isDiary) views.push({ name: "캘린더", type: "calendar", dateProp: dateP.id });
-      views.push({ name: "표", type: "table", sort: dateP ? { propId: dateP.id, dir: "desc" } : null });
-      if (statusP) views.push({ name: "보드", type: "board", groupBy: statusP.id });
-      if (dateP && !isDiary) views.push({ name: "캘린더", type: "calendar", dateProp: dateP.id });
-      if (!isDiary && db.rows.length <= 60) views.push({ name: "갤러리", type: "gallery" });
+      const title = db.title.toLowerCase();
+      const byName = (re, types) => db.props.find((p) => types.includes(p.type) && re.test(p.name));
+      const optNamed = (sp, re) => { const o = sp && sp.options.find((x) => re.test(x.name)); return o ? o.name : ""; };
+      if (isDiary) {
+        // 일기: 이번 주 표(최신순) · 캘린더 · 전체
+        views.push({ name: "표", type: "table", sort: { propId: dateP.id, dir: "desc" }, filters: [{ propId: dateP.id, op: "this_week", value: "" }] });
+        views.push({ name: "캘린더", type: "calendar", dateProp: dateP.id });
+        views.push({ name: "전체", type: "table", sort: { propId: dateP.id, dir: "desc" } });
+      } else if (statusP && statusP.type === "status" && dateP && /task|할 ?일|todo/i.test(title)) {
+        // 할 일: 할 일 목록(완료 제외) · 일주일 · 월 · 보드
+        const due = byName(/due|마감/i, ["date"]) || dateP;
+        const done = statusP.options.find((o) => o.group === "done") || statusP.options.find((o) => /done|완료/i.test(o.name));
+        views.push({ name: "할 일 목록", type: "table", sort: { propId: due.id, dir: "asc" }, filters: done ? [{ propId: statusP.id, op: "is_not", value: done.name }] : [] });
+        views.push({ name: "일주일", type: "calendar", dateProp: due.id, mode: "week" });
+        views.push({ name: "월", type: "calendar", dateProp: due.id });
+        views.push({ name: "보드", type: "board", groupBy: statusP.id });
+      } else if (statusP && statusP.type === "status" && /project|프로젝트/i.test(title)) {
+        // 프로젝트: 상태별 보드(영역으로 묶음) · 표 · 캘린더
+        const area = db.props.find((p) => (p.type === "multi_select" || p.type === "select") && p !== statusP);
+        const gb = area ? area.id : statusP.id;
+        const prog = optNamed(statusP, /progress|진행|going/i), done = optNamed(statusP, /done|완료/i), notyet = optNamed(statusP, /not yet/i) || optNamed(statusP, /not started|시작 전/i);
+        views.push({ name: "On Going", type: "board", groupBy: gb, filters: prog ? [{ propId: statusP.id, op: "is", value: prog }] : [] });
+        if (done) views.push({ name: "Done!", type: "board", groupBy: gb, filters: [{ propId: statusP.id, op: "is", value: done }] });
+        if (notyet) views.push({ name: "Not yet", type: "board", groupBy: gb, filters: [{ propId: statusP.id, op: "is", value: notyet }] });
+        views.push({ name: "표", type: "table" });
+        if (dateP) views.push({ name: "캘린더", type: "calendar", dateProp: dateP.id });
+      } else {
+        views.push({ name: "표", type: "table", sort: dateP ? { propId: dateP.id, dir: "desc" } : null });
+        if (statusP) views.push({ name: "보드", type: "board", groupBy: statusP.id });
+        if (dateP) views.push({ name: "캘린더", type: "calendar", dateProp: dateP.id });
+        if (db.rows.length <= 60) views.push({ name: "갤러리", type: "gallery" });
+      }
       const props = db.props.map((p) => { const q = { ...p }; delete q.__col; delete q.__wasRelation; return q; });
       return normDatabase({ id: db.id, title: db.title, icon: /일기|mood/i.test(db.title) ? "📓" : /task|할 일/i.test(db.title) ? "✅" : /project|프로젝트/i.test(db.title) ? "📁" : "", props, views, template: db.template || [], parentId: home ? home.id : "", order: i, createdAt: now, updatedAt: now });
     });
