@@ -66,9 +66,9 @@ const css=`
 .duet-ink .ink-note-panel[hidden]{display:none}
 .duet-ink .ink-note-panel textarea{width:100%;display:block;min-height:105px;resize:vertical}
 .duet-ink .ink-note-panel output{font-size:12px;display:block;white-space:pre-wrap; margin:5px 0}
-.duet-ink-dialog{position:fixed;inset:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#e7e9e4;overscroll-behavior:contain}
+.duet-ink-dialog{position:fixed;inset:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#e7e9e4;overscroll-behavior:contain;overflow:hidden}
 .duet-ink-dialog::backdrop{background:#e7e9e4}
-.duet-ink-dialog .duet-ink{width:100%;height:100%;border:0;border-radius:0;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+.duet-ink-dialog .duet-ink{width:100%;height:100%;border:0;border-radius:0;min-height:0;overflow:hidden;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
 .duet-ink-dialog .ink-canvas-scroll{flex:1;min-height:0}
 .duet-ink-dialog .ink-head,.duet-ink-dialog .ink-tools,.duet-ink-dialog .ink-options,.duet-ink-dialog .ink-footer{flex:none}
 .duet-ink-dialog .ink-note-panel{flex:none}
@@ -88,7 +88,7 @@ const symbol=n=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+icons[n]+'</svg>'
 function installStyle(){if(document.getElementById('duet-ink-v2-style'))return;const s=document.createElement('style');s.id='duet-ink-v2-style';s.textContent=css;document.head.append(s)}
 export function notebook(host,r,key,title,text,save,read){
  installStyle()
- const notes=r.ink??={},note=notes[key]??={title,text,pages:[[]]}
+ const notes=r.ink??={},note=notes[key]??={title,text,pages:[[]],layoutVersion:2}
  note.pages??=[[]];if(!note.pages.length)note.pages.push([])
  let pencil=/iPad/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
  try{pencil=JSON.parse(localStorage.getItem('duet:pencil')??String(pencil))}catch{}
@@ -103,12 +103,12 @@ export function notebook(host,r,key,title,text,save,read){
  const sep=where=>{const d=document.createElement('span');d.className='ink-sep';d.setAttribute('aria-hidden','true');$(where).append(d)}
  const lines=[]
  if(!note.lines){
-  const ctx=paper.getContext('2d');ctx.font='17px sans-serif'
-  for(const p of note.text.split('\n')){let line='';for(const c of p){if(ctx.measureText(line+c).width>316){lines.push(line);line=''}line+=c}lines.push(line,'')}
+  const ctx=paper.getContext('2d');ctx.font=note.layoutVersion===2?'24px sans-serif':'17px sans-serif'
+  for(const p of note.text.split('\n')){let line='';for(const c of p){if(ctx.measureText(line+c).width>(note.layoutVersion===2?540:316)){lines.push(line);line=''}line+=c}lines.push(line,'')}
   note.lines=lines
  }
  const strokes=()=>note.pages[page]
- const height=()=>page?1040:2*(320+30*note.lines.length)
+ const height=()=>page?1040:note.layoutVersion===2?Math.max(1040,360+38*note.lines.length):2*(320+30*note.lines.length)
  const ctx=canvas.getContext('2d'),base=paper.getContext('2d')
  function renderStroke(c,s){
   const {kind,color,width,points:p}=unpackStroke(s,note.strokeStyles)
@@ -125,13 +125,27 @@ export function notebook(host,r,key,title,text,save,read){
  }
  function draw(target=paper,plain=false){
   const c=target.getContext('2d');c.setTransform(1,0,0,1,0,0);c.fillStyle='#fffefa';c.fillRect(0,0,WIDTH,target.height)
-  if(!plain){c.fillStyle='#253539';c.font='34px sans-serif';if(!page)note.lines.forEach((l,i)=>c.fillText(l,40,64+60*i,640))
-   c.fillStyle='#d9dedc';for(let y=page?56:96+60*note.lines.length;y<target.height;y+=52)c.fillRect(32,y,656,1.2)}
+  if(!plain){
+   const v2=note.layoutVersion===2,style=note.paperStyle?.[page]||'줄'
+   c.fillStyle='#253539'
+   if(!page){
+    c.font=v2?'24px sans-serif':'34px sans-serif'
+    note.lines.forEach((l,i)=>c.fillText(l,v2?44:40,(v2?57:64)+(v2?38:60)*i,v2?540:640))
+    if(v2){c.fillStyle='#e3e3db';c.fillRect(606,26,1,target.height-52)}
+   }
+   c.fillStyle='#d9dedc'
+   if(page&&style==='모눈'){
+    for(let y=24;y<target.height;y+=32)c.fillRect(16,y,688,1)
+    for(let x=16;x<WIDTH-12;x+=32)c.fillRect(x,24,1,target.height-48)
+   }else if(!page||style==='줄'){
+    for(let y=page?56:v2?88+38*note.lines.length:96+60*note.lines.length;y<target.height;y+=52)c.fillRect(32,y,656,1.2)
+   }
+  }
   strokes().forEach(s=>renderStroke(c,s))
  }
  function drawOverlay(){ctx.clearRect(0,0,WIDTH,canvas.height);if(active)renderStroke(ctx,active)}
  function fit(){
-  const width=Math.max(100,scroller.clientWidth-(full?24:24)),fitWidth=Math.min(width,full?860:720)
+  const width=Math.max(100,scroller.clientWidth-(full?24:24)),fitWidth=Math.min(width,note.layoutVersion===2?(full?760:680):(full?600:540))
   const w=Math.round(fitWidth*zoom);sheet.style.width=w+'px';sheet.style.height=Math.round(w*height()/WIDTH)+'px'
  }
  const safeSave=()=>{save();indicator.textContent='자동 저장됨'}
@@ -155,17 +169,19 @@ export function notebook(host,r,key,title,text,save,read){
  sep('.ink-tools')
  const modeBtn=btn('.ink-tools','',()=>{finish();pencil=!pencil;try{localStorage.setItem('duet:pencil',JSON.stringify(pencil))}catch{}tool(mode==='hand'?'pen':mode)})
  const zoomBtn=btn('.ink-footer','−',()=>setZoom(zoom-.25))
- const zoomLabel=btn('.ink-footer','100%',()=>setZoom(1));zoomLabel.title='화면에 맞추기'
+ const zoomLabel=btn('.ink-footer','100%',()=>setZoom(1));zoomLabel.title='화면에 맞추기';zoomLabel.setAttribute('aria-label','확대 100% · 화면 맞춤')
  btn('.ink-footer','＋',()=>setZoom(zoom+.25))
  sep('.ink-footer')
  const prev=btn('.ink-footer','‹ 이전',()=>go(page-1))
  const counter=document.createElement('span');counter.className='ink-page-label';$('.ink-footer').append(counter)
  const next=btn('.ink-footer','다음 ›',()=>go(page+1))
  btn('.ink-footer','＋ 새 장',()=>{finish();page=note.pages.push([])-1;history.reset();refresh();safeSave()})
+ const paperType=btn('.ink-footer','줄',()=>{finish();const options=['줄','모눈','무지'],current=note.paperStyle?.[page]||'줄';(note.paperStyle??={})[page]=options[(options.indexOf(current)+1)%3];paperType.textContent=note.paperStyle[page];paperType.setAttribute('aria-label','용지: '+paperType.textContent+' · 변경');draw();safeSave()})
+ paperType.title='용지 변경: 줄 → 모눈 → 무지'
  const push=document.createElement('span');push.className='push';$('.ink-footer').append(push)
  const noteBtn=btn('.ink-footer','AI · 내보내기',()=>{$('.ink-note-panel').hidden=!$('.ink-note-panel').hidden;noteBtn.setAttribute('aria-expanded',String(!$('.ink-note-panel').hidden))})
  noteBtn.setAttribute('aria-expanded','false')
- function setZoom(n){finish();zoom=clamp(n,.75,2.5);zoomLabel.textContent=Math.round(zoom*100)+'%';fit()}
+ function setZoom(n){finish();zoom=clamp(n,.75,2.5);zoomLabel.textContent=Math.round(zoom*100)+'%';zoomLabel.setAttribute('aria-label','확대 '+zoomLabel.textContent+' · 화면 맞춤');fit()}
  function go(i){if(i<0||i>=note.pages.length)return;finish();page=i;history.reset();refresh();safeSave()}
  function updateHistory(){undoBtn.disabled=!history.canUndo;redoBtn.disabled=!history.canRedo}
  function restore(n){finish();const restored=history[n](strokes());if(restored){note.pages[page]=restored;draw();safeSave()}updateHistory()}
@@ -183,7 +199,7 @@ export function notebook(host,r,key,title,text,save,read){
  }
  function refresh(){
   note.page=page;paper.width=canvas.width=WIDTH;paper.height=canvas.height=height();draw();drawOverlay();fit();scroller.scrollTop=0;scroller.scrollLeft=0
-  counter.textContent=(page?'풀이 '+page:'교재')+' · '+(page+1)+'/'+note.pages.length;prev.disabled=page===0;next.disabled=page>=note.pages.length-1;updateHistory()
+  counter.textContent=(page?'풀이 '+page:'교재')+' · '+(page+1)+'/'+note.pages.length;prev.disabled=page===0;next.disabled=page>=note.pages.length-1;paperType.hidden=!page;paperType.style.display=page?'':'none';paperType.textContent=note.paperStyle?.[page]||'줄';paperType.setAttribute('aria-label','용지: '+paperType.textContent+' · 변경');updateHistory()
   area.value=note.transcripts?.[page]||'';status.textContent='';$('.history').replaceChildren()
   for(const item of note.history||[])if(item.page===page){const p=document.createElement('p');p.textContent=item.at+'\n'+item.text;$('.history').append(p)}
  }
