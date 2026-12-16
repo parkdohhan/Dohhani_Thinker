@@ -1,0 +1,7 @@
+# DUET deployment
+This branch keeps the original static English app at english.html (same JS and CSS, same database). No destructive migrations.
+1. Vercel preview deployment should serve index.html; verify login, guest vector lab, private import.
+2. Supabase dashboard for existing project: apply supabase/migrations/0004_duet_state.sql, then deploy **new** function duet from supabase/functions/duet/index.ts. Do not alter claude or existing tables. Function reuses server-side secret if configured. Authenticate with existing account; verify RLS across two test accounts and ensure the old app still loads. If JWT gateway rejects publishable key sessions, configure function gateway verification off only after confirming function-level /auth/v1/user verification works.
+3. Import the original private DUET_Intellectual_Autonomy.md via settings once after signing in. It is deliberately not in public Git.
+4. Confirm cross-device restore and live AI trial. Only then set Vercel production branch to intellectual-autonomy (or promote the verified preview) and verify custom domain. Rollback: promote prior deployment or set production branch main. Old data stays untouched.
+5. Run node --test duet/engine.test.mjs. The app is a static MVP, not the complete future curriculum implementation: all 28 episodes are included, but later labs are generic calculation tools; qualitative grading, original textbook passages and formal proof verification still require human/AI review. No unverified cloud sync is claimed.
