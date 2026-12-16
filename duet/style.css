@@ -107,3 +107,15 @@
 .reader .play canvas{width:100%;margin:auto;max-width:480px;background:var(--paper)}
 .reader input[type=range]{accent-color:var(--accent);padding:0}
 .reader>*{min-width:0}
+/* Keep panel controls reachable during long reading and pencil sessions. */
+.railhead,.tutorhead{display:flex;align-items:flex-start;justify-content:space-between;gap:6px}
+.railhead .brand{min-width:0}
+.panel-hide{display:grid;place-items:center;flex:none;width:44px;height:44px;padding:0;font-size:28px;line-height:1;font-weight:400;background:var(--paper);border:1px solid var(--line)}
+.main>.topline{position:sticky;top:0;z-index:12;background:var(--bg);padding:8px 0;min-height:60px;border-bottom:1px solid var(--line);margin-bottom:22px;gap:6px}
+.main>.topline button{min-height:44px;white-space:nowrap}
+.main>.topline>small{flex:1;white-space:nowrap}
+.main>.topline .status{font-size:11px;max-width:100%;overflow-wrap:anywhere}
+.folio .inkbar{top:70px}
+.reader,.seminar,#lesson{scroll-margin-top:78px}
+@media(max-width:1100px) and (min-width:681px){.topline>.status{order:4;flex-basis:100%;text-align:right}.folio .inkbar{top:94px}}
+@media(max-width:680px){.main>.topline{min-height:54px;margin-bottom:15px}.main>.topline .status{font-size:10px}.folio .inkbar{top:66px}.tutorhead .panel-hide{display:none}}
