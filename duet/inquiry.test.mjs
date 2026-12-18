@@ -34,3 +34,21 @@ test('no comparison before independent work, ink pages and locked test',()=>{
   if(phase===5)assert.ok(!view.includes('id="notes"'))
  }
 })
+
+import {studyContext} from './inquiry.js'
+test('all eight steps supply current material and an explanation to the study partner',()=>{
+ for(let phase=0;phase<8;phase++){
+  const r={phase,inquiry:{rule:'나의 판정 규칙'}}
+  const ctx=studyContext(r)
+  assert.ok(['ACQUISITION','EXPERIMENT','RESOLUTION'].includes(ctx.phase))
+  assert.equal(ctx.step,stages[phase])
+  assert.ok(ctx.material&&ctx.plain.length>20)
+  assert.doesNotMatch(inquiryView(r,()=>'',v=>v||''),/튜터 잠금|AI 도움 없이/)
+ }
+ const revisiting=studyContext({phase:7,inquiry:{view:3,page:1}})
+ assert.equal(revisiting.material[0],sheet('p1')[0])
+ assert.match(revisiting.plain,/U에 있는/)
+ const trial=studyContext({phase:5})
+ assert.match(trial.material,/공통으로 등장/)
+ assert.doesNotMatch(JSON.stringify(trial),/기존 검토|추이성이 깨진다/)
+})

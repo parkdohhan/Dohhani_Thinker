@@ -8,7 +8,7 @@ export function roadmap(r){
  <h1>TEM Foundations<br>&amp; Critical Inquiry</h1>
  <p>이본론의 가정을 찾아 직접 시험합니다. 매 4주마다 남은 의문을 기준으로 다음 연구 방향을 다시 정합니다.</p>
  <div class="line"><button data-open="T01" class="primary">1강 ${r.finished?'다시 보기':r.phase?'이어가기':'시작하기'} →</button><small>1강 공개 · 2–24강 준비 중</small></div>
- <details><summary>연구 방식과 평가 기준</summary><p>${stages.join(' → ')}</p><p>매주 12–15시간, 총 288–360시간을 계획합니다. 먼저 혼자 기록하고 마지막에 기존 연구를 확인합니다.</p>
+ <details><summary>연구 방식과 평가 기준</summary><p>${stages.join(' → ')}</p><p>매주 12–15시간, 총 288–360시간을 계획합니다. 각 단계에서 스터디 파트너에게 질문할 수 있습니다. 기존 연구는 답안을 제출한 뒤 확인합니다.</p>
  <p>${rubric.map(([k,w])=>k+' '+w+'%').join(' · ')}</p></details></header>
  ${parts.map(([part,q,out],i)=>`<section class="tem-group"><div class="eyebrow">Part 0${i+1} / ${part}</div><h2>${q}</h2>
  <div class="list">${plan.filter(e=>e.part===i).map(e=>`<${e.published?'button data-open="T01"':'div'} class="episode tem-row ${e.published?'live':''}"><span>${String(e.week).padStart(2,'0')}</span><div><strong>${e.title}</strong><small>${e.scope}</small></div><small>${e.published?r.finished?'완료 ✓':stages[r.phase]+' →':'준비 중'}</small></${e.published?'button':'div'}>`).join('')}</div>
@@ -85,6 +85,44 @@ const prompts=[
 const labels=['내 의문 적기','내 의문 남기기','가설 확정하고 수학 배우기','실험으로','실험 기록 제출','독립 답안 제출 후 대조하기','최종 판정으로','판정 저장하고 1강 마치기']
 const decisions=['유지','수정','기각','판단 보류']
 const testText='새 자료에서 모든 실은 비어 있지 않다. 두 실에 공통으로 등장하는 장면이 하나 이상이면 같은 묶음으로 분류하자는 제안이 나왔다. 장면은 1–6 중에서 고른다.'
+// The tutor API has three teaching modes. Keep the exact eight-step
+// workflow and the page being read separate from the type of help.
+export function studyContext(r){
+ const d=r.inquiry||{},p=d.view??r.phase,j=d.page??0
+ const phase=p===4?'EXPERIMENT':p>=6?'RESOLUTION':'ACQUISITION'
+ const focus=prompts[p].map(([,label])=>label)
+ let material,plain
+ if(p<=2){
+  material=sheet('case')
+  plain=[
+   '한 사람이 본 장면을 차례대로 늘어놓은 줄이 실이야. A, B, C 세 줄을 보고 어떤 기록끼리 한 묶음으로 놓고 싶은지 생각해 봐.',
+   '세 줄 중 눈에 걸리는 차이 하나를 골라서 그게 왜 중요한지 질문으로 써 봐. 아직 답을 정할 필요는 없어.',
+   '먼저 두 기록을 같은 것으로 볼 기준을 정해. AB는 A와 B 두 줄을 비교하라는 뜻이야. 같은 기준을 BC와 AC에도 적용한 뒤, 어떤 경우에 네 기준이 곤란해질지 적어 봐.'
+  ][p]
+ }else if(p===3){
+  material=[...sheet('p'+j),...pages[j][5]]
+  plain=[
+   '방문 횟수와 서로 다른 장면의 수를 구분하는 문제야. 한 번호가 두 번 적혀 있을 때 집합에서는 그 번호를 몇 번 세는지 생각해 봐.',
+   'U에 있는 번호가 V에도 전부 있는지 살핀 다음, 출발점을 V로 바꿔서 다시 확인해 봐. 여기서는 나열 순서를 따지지 않아.',
+   'x에서 y로 비교한 결과를 y에서 x로 바꿔도 되는지 묻고 있어. 세 조건 중 어느 조건이 이 이야기를 하는지 찾아 봐.',
+   'XY, YZ, XZ는 각각 두 기록을 비교한 결과야. “만약 ~라면 ~다”의 앞부분은 맞고 뒷부분은 틀리는 경우를 골라 봐.',
+   '원래 기록을 지우고 장면 번호의 집합만 남겼다고 상상해 봐. 추측 없이 알아낼 수 있는 정보가 무엇인지 고르는 문제야.',
+   '확인한 자료는 이동 순서뿐이야. 보기 중에서 추가로 관객에게 물어보지 않아도 확인할 수 있는 문장을 찾아 봐. 마지막 서술에서는 새로운 예로 세 조건의 쓰임을 설명해 봐.'
+  ][j]
+ }else if(p===4){
+  material={original,method:methods[d.method||'shared'],paths:original.map((x,i)=>d['route'+i]??x),results:d.log}
+  plain='먼저 어떤 두 실의 판정이 달라질지 예상해 봐. 실험을 열면 같은 세 줄을 두고 비교 규칙만 바꾸면서 결과를 각각 기록해. 그 차이가 네 첫 기준에 어떤 의미가 있는지 적는 거야.'
+ }else if(p===5){
+  material=testText
+  plain='실은 한 사람이 지나간 장면의 목록이야. 두 목록에 같은 번호가 하나라도 있으면 두 실을 같은 묶음으로 보자는 규칙을 검사해. 자기 자신과 비교하기, 두 실의 비교 방향 바꾸기, 세 실을 이어서 비교하기를 하나씩 따져 봐. 항상 맞는다면 이유를, 깨진다면 네가 만든 사례를 적어 봐.'
+ }else{
+  material=p===6?testText:d.rule
+  plain=p===6?'처음에 스스로 알아낸 점과 해설을 보고 나서 새로 알게 된 점을 나눠 적으면 돼.':'처음 정한 기준을 지금도 쓸지 결정해 봐. 그 이유와 어떤 증거가 있으면 다시 생각할지도 적어 봐.'
+ }
+ return {phase,step:stages[p],material,focus,plain,
+  rules:'한국어로 현재 질문의 뜻과 용어를 쉽게 풀고 요청한 힌트 수준을 따른다. 학생이 직접 판단하도록 돕고 제출 답안을 대필하지 않는다.'}
+}
+
 export function inquiryView(r,folio,esc){
  const d=r.inquiry??={},p=d.view??r.phase,j=d.page??0,done=r.finished||p<r.phase
  const field=([key,label])=>`<label>${label}<textarea data-tem="${key}" ${done?'readonly':''}>${esc(d[key])}</textarea></label>`
@@ -115,7 +153,7 @@ export function inquiryView(r,folio,esc){
   <div class="tem-log">${esc((d.log||[]).join('\n'))}</div>${paper('lab')}${prompts[4].slice(1).map(field).join('')}</div>
   ${d.started?'':'<button id="startLab" class="primary">예상 기록 후 실험 열기</button>'}`
  }
- if(p===5)body=`<h2>다른 규칙을 심사해 봐</h2><p>${testText}</p><div class="notice">자료와 AI 도움 없이 풀어 봐. 제출하면 기존 연구와 해설이 열립니다. 서술 답안은 직접 대조합니다.</div>${form}`
+ if(p===5)body=`<h2>다른 규칙을 심사해 봐</h2><p>${testText}</p><div class="notice">문제의 뜻이나 낯선 용어는 스터디 파트너에게 물어봐. 네 말로 답안을 작성해 제출하면 기존 연구와 해설이 열립니다.</div>${form}`
  if(p===6)body=`<h2>독립 답안 대조</h2><p>${testText}</p><blockquote>${esc(d.proof)}<br>${esc(d.limit)}</blockquote><p>비어 있지 않은 실은 자기 자신과 한 장면 이상 겹친다. 공유하는 장면은 비교 방향을 뒤집어도 그대로다. 따라서 반사성과 대칭성이 성립한다. 하지만 (1), (1, 2), (2)를 보자. 이웃한 두 쌍은 겹치고 양 끝은 겹치지 않는다. 추이성이 깨진다.</p>
  <h2>TEM의 기존 검토와 비교</h2>${paths()}<p>공통 장면만 남기면 AB와 BC는 모두 1 → 4로 일치한다. AC에서는 2와 3의 순서가 뒤집힌다. 중간 실 B가 결정적인 장면들을 건너뛴 덕분에 서로 충돌하는 두 실이 각각 B와 양립한다.</p>
  <p>TEM의 2026년 11월 23일 검토에서도 이 문제를 다뤘다. 공통 부분에서 충돌하지 않는다는 ‘양립’과 이본을 한 묶음으로 분류하는 ‘동치’를 구분하자는 제안이다. 이 반례가 관객의 기억까지 서로 다르다고 증명해 주지는 않는다.</p>
@@ -128,7 +166,7 @@ export function inquiryView(r,folio,esc){
  ${r.finished?'<div class="notice">1강 기록 완료 · 복습은 1일, 7일, 28일 뒤에 표시됩니다.</div><button id="review">자료 없이 설명한 복습 기록 남기기</button><button data-nav="M">24주 계획으로</button>':''}`
  const locked=r.phase===5
  return `<div class="inquiry"><header class="hero"><div class="line"><button data-nav="M">← 수학 24주</button><div class="eyebrow">TEM / 01 · 정의와 존재론</div></div><h1>무엇이 같아야<br>같은 기억인가?</h1>
- <div class="line"><strong>${p+1} / 8 · ${stages[p]}</strong><small>${r.finished?'완료':done?'이전 기록':p<6?'독립 탐구 · 튜터 잠금':'기존 연구 공개'}</small></div><div class="progress"><i style="width:${(r.finished?8:r.phase)*12.5}%"></i></div></header>
+ <div class="line"><strong>${p+1} / 8 · ${stages[p]}</strong><small>${r.finished?'완료':done?'이전 기록':p<6?'스터디 파트너 사용 가능':'기존 연구 공개'}</small></div><div class="progress"><i style="width:${(r.finished?8:r.phase)*12.5}%"></i></div></header>
  <nav class="tem-pages" aria-label="1강 단계">${stages.map((s,i)=>`<button data-stage="${i}" ${i>r.phase||locked?'disabled':''} class="${i===p?'active':''}">${s}</button>`).join('')}</nav>
  <section class="panel stack">${body}<output role="alert" id="temAlert"></output>
  ${p<r.phase?'<button class="primary" data-stage="'+r.phase+'">진행하던 단계로 →</button>':!r.finished&&(p!==3||j===pages.length-1&&d['pass'+j])&&(p!==4||d.started)?'<button class="primary" id="temNext">'+labels[p]+' →</button>':''}</section>
