@@ -3,18 +3,18 @@ import assert from 'node:assert/strict'
 import {episodes,plan,philosophy,records,parts} from './curriculum.js'
 import {compare,roadmap,sheet,inquiryView,stages,rubric} from './inquiry.js'
 
-test('six four-week parts, one live lesson, separate storage for former work',()=>{
+test('six four-week parts, three live lessons, separate storage for former work',()=>{
  assert.equal(episodes.length,40)
  assert.equal(philosophy.length,16)
  assert.equal(parts.length,6)
  parts.forEach((_,i)=>assert.equal(plan.filter(x=>x.part===i).length,4))
- assert.equal(new Set(records.map(e=>e.id)).size,29)
- assert.deepEqual(plan.filter(e=>e.published).map(x=>x.id),['T01'])
+ assert.equal(new Set(records.map(e=>e.id)).size,31)
+ assert.deepEqual(plan.filter(e=>e.published).map(x=>x.id),['T01','T02','T03'])
  assert.ok(records.some(e=>e.id==='M01'))
  assert.equal(plan.at(-1).end,'2027-05-30')
  const html=roadmap({phase:0})
  assert.equal(html.match(/tem-row/g).length,24)
- assert.equal(html.match(/data-open="T01"/g).length,2)
+ assert.equal(html.match(/data-open="T01"/g).length,1)
  assert.equal(rubric.reduce((s,[,w])=>s+w,0),100)
 })
 test('relative order across shared scenes is compatible but not transitive',()=>{
@@ -70,4 +70,30 @@ test('study partner sees only revealed evidence and the model link opens after t
  assert.match(inquiryView(r,()=>'',v=>v||''),/기차표의 날짜/)
  r.phase=6
  assert.match(inquiryView(r,()=>'',v=>v||''),/TEM-v2-261218/)
+})
+
+import {courses,runLab,labContext,labSheet} from './context-labs.js'
+test('each published class can be opened independently with its own status',()=>{
+ const html=roadmap({T01:{phase:2},T03:{phase:4}})
+ for(const id of ['T01','T02','T03'])assert.ok(html.includes('data-open="'+id+'"'))
+ assert.ok(!html.includes('data-open="T04"'))
+ assert.ok(html.includes('최초 가설 →')&&html.includes('실험 →'))
+})
+test('new lessons have page-specific study and handwriting context, no test key before submission',()=>{
+ for(const [id,c] of Object.entries(courses)){
+  assert.equal(c.pages.length,5)
+  for(const [page,row] of c.pages.entries()){
+   assert.equal(labSheet(id,'p'+page)[0],row[0])
+   assert.equal(labContext(id,{phase:3,inquiry:{page}}).material[0],row[0])
+   assert.ok(row[4][row[5]]&&row[6]&&row[7])
+  }
+  assert.equal(labContext(id,{phase:5}).material,c.test)
+ }
+})
+test('strict order lab enumerates all extensions, including contradictory constraints',()=>{
+ assert.deepEqual(courses.T02.options.map((_,mode)=>runLab('T02',{mode})[1]),[4,2,2,0,1].map(n=>n+' / 24개'))
+})
+test('lossy composition merges inverse images and permits empty sets',()=>{
+ assert.ok(runLab('T03',{mode:1}).includes('불안의 역상 = {위험, 결별}'))
+ assert.ok(runLab('T03',{mode:0,f2:0}).includes('보류의 역상 = ∅'))
 })

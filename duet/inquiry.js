@@ -2,16 +2,21 @@ import {plan,parts} from './curriculum.js'
 
 export const stages=['사건','나의 의문','최초 가설','수학 학습','실험','독립 검증','기존 연구와 대조','판정']
 export const rubric=[['개념과 계산',20],['숨은 전제 발견',20],['독립적인 질문',20],['반례와 논증',15],['대안 모델',15],['검증 설계와 한계',10]]
-export function roadmap(r){
+export function switcher(active){
+ return '<nav class="tem-pages" aria-label="강의 선택"><button data-nav="M">수학 24주</button>'+plan.filter(e=>e.published).map(e=>'<button data-open="'+e.id+'" title="'+e.title+'" class="'+(e.id===active?'active':'')+'">'+e.week+'강 · '+['동일성','순서','함수'][e.week-1]+'</button>').join('')+'</nav>'
+}
+export function roadmap(states={}){
+ const state=e=>states[e.id]||{phase:0}
+
  return `<div class="inquiry"><header class="hero">
  <div class="eyebrow">TEM v2.0 · 24 weeks · 12–15 h per week</div>
  <h1>TEM Foundations<br>&amp; Critical Inquiry</h1>
  <p>이본론 v2.0 초안의 가정을 찾아 직접 시험합니다. 매 4주마다 남은 의문을 기준으로 다음 연구 방향을 다시 정합니다.</p>
- <div class="line"><button data-open="T01" class="primary">1강 ${r.finished?'다시 보기':r.phase?'이어가기':'시작하기'} →</button><small>1강 공개 · 2–24강 준비 중</small></div>
+ <p>1–3강은 순서 없이 열 수 있습니다. 각 강의의 기록은 따로 저장됩니다. 4–24강은 준비 중입니다.</p>
  <details><summary>연구 방식과 평가 기준</summary><p>${stages.join(' → ')}</p><p>매주 12–15시간, 총 288–360시간을 계획합니다. 각 단계에서 스터디 파트너에게 질문할 수 있습니다. 기존 연구는 답안을 제출한 뒤 확인합니다.</p>
  <p>${rubric.map(([k,w])=>k+' '+w+'%').join(' · ')}</p></details></header>
  ${parts.map(([part,q,out],i)=>`<section class="tem-group"><div class="eyebrow">Part 0${i+1} / ${part}</div><h2>${q}</h2>
- <div class="list">${plan.filter(e=>e.part===i).map(e=>`<${e.published?'button data-open="T01"':'div'} class="episode tem-row ${e.published?'live':''}"><span>${String(e.week).padStart(2,'0')}</span><div><strong>${e.title}</strong><small>${e.scope}</small></div><small>${e.published?r.finished?'완료 ✓':stages[r.phase]+' →':'준비 중'}</small></${e.published?'button':'div'}>`).join('')}</div>
+ <div class="list">${plan.filter(e=>e.part===i).map(e=>`<${e.published?'button data-open="'+e.id+'"':'div'} class="episode tem-row ${e.published?'live':''}"><span>${String(e.week).padStart(2,'0')}</span><div><strong>${e.title}</strong><small>${e.scope}</small></div><small>${e.published?state(e).finished?'완료 ✓':stages[state(e).phase]+' →':'준비 중'}</small></${e.published?'button':'div'}>`).join('')}</div>
  <p class="muted">연구 기록 · ${out}</p></section>`).join('')}</div>`
 }
 
@@ -182,7 +187,7 @@ export function inquiryView(r,folio,esc){
  <details><summary>연구 기록 자기 점검</summary><p>${rubric.map(([k,w])=>k+' '+w+'%').join(' · ')}</p><p>교재 퀴즈는 개념 확인용입니다. 논증의 타당성은 자동 채점하지 않습니다.</p></details>
  ${r.finished?'<div class="notice">1강 기록 완료 · 복습은 1일, 7일, 28일 뒤에 표시됩니다.</div><button id="review">자료 없이 설명한 복습 기록 남기기</button><button data-nav="M">24주 계획으로</button>':''}`
  const locked=r.phase===5
- return `<div class="inquiry"><header class="hero"><div class="line"><button data-nav="M">← 수학 24주</button><div class="eyebrow">TEM / 01 · 정의와 존재론</div></div><h1>무엇이 같아야<br>같은 기억인가?</h1>
+ return `<div class="inquiry"><header class="hero"><div class="line"><div class="eyebrow">TEM / 01 · 정의와 존재론</div></div><h1>무엇이 같아야<br>같은 기억인가?</h1>
  <div class="line"><strong>${p+1} / 8 · ${stages[p]}</strong><small>${r.finished?'완료':done?'이전 기록':p<6?'스터디 파트너 사용 가능':'기존 연구 공개'}</small></div><div class="progress"><i style="width:${(r.finished?8:r.phase)*12.5}%"></i></div></header>
  <nav class="tem-pages" aria-label="1강 단계">${stages.map((s,i)=>`<button data-stage="${i}" ${i>r.phase||locked?'disabled':''} class="${i===p?'active':''}">${s}</button>`).join('')}</nav>
  <section class="panel stack">${body}<output role="alert" id="temAlert"></output>

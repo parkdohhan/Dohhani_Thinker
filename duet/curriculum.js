@@ -447,7 +447,7 @@ const weeks = [
 const date = d => new Date(Date.UTC(2026,11,14+d)).toISOString().slice(0,10)
 export const plan = weeks.map(([title,scope],i)=>({
  id:'T'+String(i+1).padStart(2,'0'),week:i+1,part:Math.floor(i/4),title,scope,topic:scope,
- start:date(7*i),end:date(7*i+6),published:i===0
+ start:date(7*i),end:date(7*i+6),published:i<3
 }))
 export const philosophy = legacyEpisodes.filter(e=>e.id.startsWith('P'))
 export const episodes = [...plan,...philosophy]
