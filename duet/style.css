@@ -119,3 +119,43 @@
 .reader,.seminar,#lesson{scroll-margin-top:78px}
 @media(max-width:1100px) and (min-width:681px){.topline>.status{order:4;flex-basis:100%;text-align:right}.folio .inkbar{top:94px}}
 @media(max-width:680px){.main>.topline{min-height:54px;margin-bottom:15px}.main>.topline .status{font-size:10px}.folio .inkbar{top:66px}.tutorhead .panel-hide{display:none}}
+
+/* TEM inquiry / reading, traces and evidence */
+.inquiry{word-break:keep-all;overflow-wrap:anywhere;line-height:1.6;min-width:0}
+.inquiry .hero h1{font-size:clamp(30px,4vw,49px);line-height:1.22}
+.inquiry .hero{padding-top:4px}
+.inquiry h2{font-family:inherit;font-weight:600;line-height:1.5;letter-spacing:-.035em;font-size:clamp(19px,2vw,24px)}
+.tem-group{display:grid;gap:12px;margin:32px 0 42px}
+.tem-row{border-bottom:1px solid var(--line);padding:14px 12px;grid-template-columns:30px 1fr auto}
+.tem-row.live{background:#e6eef2;border:1px solid #aac1ce}
+.tem-row small{line-height:1.6}
+.tem-pages{display:flex;gap:6px;flex-wrap:wrap;margin-top:14px}
+.tem-pages button{font-size:13px;padding:7px 10px}
+.inquiry .panel{gap:20px;scroll-margin-top:78px;grid-template-columns:minmax(0,1fr)}
+.inquiry article{display:grid;gap:19px}
+.inquiry p,.inquiry label,.inquiry blockquote{font-size:16px;line-height:1.9;letter-spacing:-.01em}
+.inquiry label{display:grid;gap:8px}
+.inquiry textarea{min-height:120px;line-height:1.7}
+.inquiry blockquote{border-left:3px solid var(--blue);padding:12px 18px;background:#eff2f2;margin:0;white-space:pre-wrap}
+.tem-quiz,.tem-paths,.tem-log:not(:empty){background:#eff2f2;padding:18px;border-radius:8px;line-height:1.9}
+.tem-quiz button{text-align:left}
+.tem-quiz button:disabled{opacity:1}
+.inquiry summary{cursor:pointer;font-weight:600}
+.inquiry details>p{margin-top:12px}
+.tem-paths{display:grid;gap:14px;font-family:Georgia,serif;font-size:17px;color:var(--blue)}
+.tem-paths div{display:flex;align-items:center;gap:clamp(3px,1vw,13px);flex-wrap:wrap}
+.tem-paths b{margin-right:8px}
+.tem-paths span{border:1px solid #afc3ce;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--paper)}
+.tem-paths i{font-style:normal;color:#708895}
+.tem-inputs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.tem-log{white-space:pre-wrap}
+#temAlert{color:#934223}
+#temAlert:empty,.inquiry [hidden]{display:none}
+@media(max-width:680px){
+ .inquiry .panel{padding:16px}
+ .tem-paths{padding:12px;font-size:15px}
+ .tem-paths span{height:25px;width:25px}
+ .tem-row{grid-template-columns:22px 1fr;gap:4px 10px}
+ .tem-row>small{grid-column:2}
+ .tem-pages button{font-size:12px;padding:7px}
+}

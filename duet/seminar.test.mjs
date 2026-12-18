@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {unit,check} from './seminar.js'
-import {episodes} from './curriculum.js'
+import {legacyEpisodes as episodes} from './curriculum.js'
 test('28 case studies and transfer prompts',()=>{
  for(const e of episodes){
  const u=unit(e.id)

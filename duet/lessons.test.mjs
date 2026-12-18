@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {episodes} from './curriculum.js';
+import {legacyEpisodes as episodes} from './curriculum.js';
 import {lessons,orderedOptions,checkLessonAnswer,lessonProgress} from './lessons.js';
 test('every episode has original lessons, examples and valid recall options',()=>{
   assert.equal(episodes.length,28);assert.equal(Object.keys(lessons).length,28);
