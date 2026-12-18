@@ -4,9 +4,9 @@ export const stages=['사건','나의 의문','최초 가설','수학 학습','�
 export const rubric=[['개념과 계산',20],['숨은 전제 발견',20],['독립적인 질문',20],['반례와 논증',15],['대안 모델',15],['검증 설계와 한계',10]]
 export function roadmap(r){
  return `<div class="inquiry"><header class="hero">
- <div class="eyebrow">Mathematics / 24 weeks · 12–15 h per week</div>
+ <div class="eyebrow">TEM v2.0 · 24 weeks · 12–15 h per week</div>
  <h1>TEM Foundations<br>&amp; Critical Inquiry</h1>
- <p>이본론의 가정을 찾아 직접 시험합니다. 매 4주마다 남은 의문을 기준으로 다음 연구 방향을 다시 정합니다.</p>
+ <p>이본론 v2.0 초안의 가정을 찾아 직접 시험합니다. 매 4주마다 남은 의문을 기준으로 다음 연구 방향을 다시 정합니다.</p>
  <div class="line"><button data-open="T01" class="primary">1강 ${r.finished?'다시 보기':r.phase?'이어가기':'시작하기'} →</button><small>1강 공개 · 2–24강 준비 중</small></div>
  <details><summary>연구 방식과 평가 기준</summary><p>${stages.join(' → ')}</p><p>매주 12–15시간, 총 288–360시간을 계획합니다. 각 단계에서 스터디 파트너에게 질문할 수 있습니다. 기존 연구는 답안을 제출한 뒤 확인합니다.</p>
  <p>${rubric.map(([k,w])=>k+' '+w+'%').join(' · ')}</p></details></header>
@@ -47,7 +47,7 @@ const pages=[
  'TEM의 한 회차에는 적어도 세 가지를 구분할 수 있다. 방문한 장면, 지나간 순서, 각 장면에서 남긴 말이다. 같은 순서로 읽은 두 사람이 편지를 각각 위로와 협박으로 받아들였다고 해 보자. 경로 기록만 놓고 보면 이 차이는 보이지 않는다.',
  '첫 번째 질문은 정한 규칙이 의도한 수학적 성질을 갖는가다. 두 번째 질문은 그 성질로 관객이 느끼는 같음까지 설명할 수 있는가다. 첫 질문에는 증명이나 반례가, 두 번째에는 관객의 판단과 대안 설명을 비교할 자료가 필요하다.',
  '실험에서는 한 쌍의 실에서 양쪽에 모두 등장한 장면만 남긴 뒤 상대적 순서를 비교한다. 예를 들어 (1, 3, 2)와 (3, 4, 2)의 공통 장면은 {2, 3}이다. 양쪽에 남는 순서는 모두 (3, 2)다. 공통 장면이 하나 이하이면 순서가 뒤집힌 쌍 자체가 없다. 이때 어떤 판정을 내릴지도 연구자의 선택이다.',
- '실의 순서가 일치한다는 사실만으로 얻을 수 있는 결론은?', ['두 관객의 해석이 같다','두 실의 순서 기록이 같다','두 관객의 감정 강도가 같다'],1,'말과 해석을 별도로 관찰하지 않았다면 순서에 관한 결론까지만 지지된다.']
+ '두 실의 전체 장면 번호와 순서가 일치한다는 사실만으로 얻을 수 있는 결론은?', ['두 관객의 해석이 같다','두 실의 순서 기록이 같다','두 관객의 감정 강도가 같다'],1,'말과 해석을 별도로 관찰하지 않았다면 순서에 관한 결론까지만 지지된다.']
 ]
 export function sheet(key){
  if(key==='case')return ['세 관객의 실',incident,...original.map((x,i)=>'ABC'[i]+'   '+[...x].join(' → '))]
@@ -75,13 +75,21 @@ function experiment(d){
 }
 const prompts=[
  [],[['question','기록을 보면서 처음 생긴 의문을 네 말로 써 봐.']],
- [['rule','두 실이 같다고 판정할 규칙을 한 문장으로 적어 봐.'],['predict','그 기준으로 AB, BC, AC를 판정하고 근거를 적어 봐.'],['risk','어떤 사례가 나오면 네 기준을 바꾸겠어?']],
- [['explain','동치관계의 세 조건이 각각 왜 필요한지, 교재에 없는 사례로 설명해 봐.']],
+ [['rule','두 실을 비교할 때 무엇을 한 사건으로 셀까? 같음의 기준을 제안하거나, 하나의 기준으로 묶기 어려운 이유를 적어 봐.'],['predict','AB, BC, AC에서 확인 가능한 것과 판단을 보류할 것을 구분해 봐.'],['risk','어떤 사례가 나오면 네 기준을 바꾸겠어?']],
+ [['explain','장면 번호와 경험된 사건 중 무엇을 비교할지 정해 봐. 그 목적에 반사성·대칭성·추이성이 각각 필요할까? 채택하거나 거부할 근거를 사례로 설명해 봐. 세 조건을 모두 거부하거나 판단을 보류해도 돼.']],
  [['prediction','두 기준의 판정이 어디서 갈릴지 먼저 예상해 봐.'],['finding','직접 만든 세 실과 두 규칙의 결과를 근거로 최초 가설을 검토해 봐.'],['alternative','너만의 다른 기준을 제시하고 그때 사라지는 정보를 적어 봐.']],
  [['proof','세 조건을 하나씩 판단해 봐. 성립하면 일반적인 이유를, 깨지면 구체적인 반례를 적어 봐.'],['limit','이 규칙을 어떤 용도로 쓸 수 있을까? 판단에 필요한 추가 자료도 적어 봐.']],
  [['delta','네가 먼저 발견한 것과 대조 후 새로 발견한 것을 구분해 적어 봐.']],
  [['verdict','판정의 근거와 이 결론이 적용되는 범위를 적어 봐.'],['next','다음에 검증할 질문과 네 판단을 바꿀 관찰 결과를 적어 봐.']]
 ]
+const contextLesson='두 관객에게 제시된 2번 편지의 문장은 글자 하나까지 같다. 전화의 내용을 알기 전과 후에도 그 편지를 하나의 사건으로 세어야 할까? a₂는 원문을 다시 찾는 번호다. e₂(t)는 시점 t에 그 편지가 관객에게 어떤 사건으로 성립했는지를 가리킨다. 같은 번호를 붙였다는 사실만으로 두 경험의 같음이나 다름이 결정되지는 않는다.'
+const contextQuestion='동치관계는 대상을 서로 겹치지 않는 묶음으로 나누려는 경우에 적합하다. 지금 원하는 게 분류인지, 한 해석이 다른 해석으로 이어진 과정을 추적하는 것인지 먼저 정해 보자. 예를 들어 “앞 해석에서 다음 해석이 파생됐다”는 관계는 거꾸로 읽어도 될까?'
+const revisits=[
+ ['처음 읽은 날','편지에 “그날은 역에 오지 마”라고 적혀 있다.'],
+ ['전화 내용을 안 뒤','녹음된 전화에서 “그날 역에서 널 기다리는 사람이 있어. 위험해”라는 말을 듣는다.'],
+ ['사흘 뒤','새 장면을 보지 않았다. 문득 편지의 날짜가 기차표의 날짜와 달랐다는 걸 스스로 알아챈다.']
+]
+const revisionPrompt=['revisionNote','같은 편지를 세 번 해석했을 때 어떤 변화가 있었어? 달라지지 않은 경우까지 포함해, ① 장면 번호 ② 경험의 의미 ③ 둘 사이의 대응 근거를 구별해 봐.']
 const labels=['내 의문 적기','내 의문 남기기','가설 확정하고 수학 배우기','실험으로','실험 기록 제출','독립 답안 제출 후 대조하기','최종 판정으로','판정 저장하고 1강 마치기']
 const decisions=['유지','수정','기각','판단 보류']
 const testText='새 자료에서 모든 실은 비어 있지 않다. 두 실에 공통으로 등장하는 장면이 하나 이상이면 같은 묶음으로 분류하자는 제안이 나왔다. 장면은 1–6 중에서 고른다.'
@@ -97,21 +105,21 @@ export function studyContext(r){
   plain=[
    '한 사람이 본 장면을 차례대로 늘어놓은 줄이 실이야. A, B, C 세 줄을 보고 어떤 기록끼리 한 묶음으로 놓고 싶은지 생각해 봐.',
    '세 줄 중 눈에 걸리는 차이 하나를 골라서 그게 왜 중요한지 질문으로 써 봐. 아직 답을 정할 필요는 없어.',
-   '먼저 두 기록을 같은 것으로 볼 기준을 정해. AB는 A와 B 두 줄을 비교하라는 뜻이야. 같은 기준을 BC와 AC에도 적용한 뒤, 어떤 경우에 네 기준이 곤란해질지 적어 봐.'
+   '어떤 기준을 쓸지, 또는 분류가 왜 어려운지 생각해 봐. AB는 A와 B 두 줄을 비교하라는 뜻이야. BC와 AC까지 봤을 때 추가로 필요한 정보가 있다면 적어도 돼.'
   ][p]
  }else if(p===3){
-  material=[...sheet('p'+j),...pages[j][5]]
+  material=[...sheet('p'+j),...pages[j][5]];if(j===5)material.push(contextLesson,contextQuestion)
   plain=[
    '방문 횟수와 서로 다른 장면의 수를 구분하는 문제야. 한 번호가 두 번 적혀 있을 때 집합에서는 그 번호를 몇 번 세는지 생각해 봐.',
    'U에 있는 번호가 V에도 전부 있는지 살핀 다음, 출발점을 V로 바꿔서 다시 확인해 봐. 여기서는 나열 순서를 따지지 않아.',
    'x에서 y로 비교한 결과를 y에서 x로 바꿔도 되는지 묻고 있어. 세 조건 중 어느 조건이 이 이야기를 하는지 찾아 봐.',
    'XY, YZ, XZ는 각각 두 기록을 비교한 결과야. “만약 ~라면 ~다”의 앞부분은 맞고 뒷부분은 틀리는 경우를 골라 봐.',
    '원래 기록을 지우고 장면 번호의 집합만 남겼다고 상상해 봐. 추측 없이 알아낼 수 있는 정보가 무엇인지 고르는 문제야.',
-   '확인한 자료는 이동 순서뿐이야. 보기 중에서 추가로 관객에게 물어보지 않아도 확인할 수 있는 문장을 찾아 봐. 마지막 서술에서는 새로운 예로 세 조건의 쓰임을 설명해 봐.'
+   '확인한 자료는 이동 순서뿐이야. 보기 중에서 추가로 관객에게 물어보지 않아도 확인할 수 있는 문장을 찾아 봐. 마지막 서술은 동치관계에 동의하는지 시험하는 게 아니야. 먼저 무엇을 비교하는지 정해 봐. 그런 다음 세 조건 중 하나를 빼면 네 연구에서 어떤 문제가 생길지, 혹은 문제가 없을지 생각해 봐.'
   ][j]
  }else if(p===4){
-  material={original,method:methods[d.method||'shared'],paths:original.map((x,i)=>d['route'+i]??x),results:d.log}
-  plain='먼저 어떤 두 실의 판정이 달라질지 예상해 봐. 실험을 열면 같은 세 줄을 두고 비교 규칙만 바꾸면서 결과를 각각 기록해. 그 차이가 네 첫 기준에 어떤 의미가 있는지 적는 거야.'
+  material={revisits:revisits.slice(0,1+(d.reveal||0)),reflection:revisionPrompt[1],original,method:methods[d.method||'shared'],paths:original.map((x,i)=>d['route'+i]??x),results:d.log}
+  plain='편지 실험에서는 각 시점에서 문장의 의미를 적어 봐. 해석이 그대로여도 괜찮아. 경로 실험에서는 어떤 두 실의 판정이 달라질지 예상해 봐. 실험을 열면 같은 세 줄을 두고 비교 규칙만 바꾸면서 결과를 각각 기록해. 그 차이가 네 첫 기준에 어떤 의미가 있는지 적는 거야.'
  }else if(p===5){
   material=testText
   plain='실은 한 사람이 지나간 장면의 목록이야. 두 목록에 같은 번호가 하나라도 있으면 두 실을 같은 묶음으로 보자는 규칙을 검사해. 자기 자신과 비교하기, 두 실의 비교 방향 바꾸기, 세 실을 이어서 비교하기를 하나씩 따져 봐. 항상 맞는다면 이유를, 깨진다면 네가 만든 사례를 적어 봐.'
@@ -131,19 +139,24 @@ export function inquiryView(r,folio,esc){
  const pick=(key,items)=>`<select data-tem="${key}" ${done?'disabled':''}>${Object.entries(items).map(([k,v])=>`<option value="${k}" ${k===d[key]?'selected':''}>${v}</option>`).join('')}</select>`
  const paper=k=>p===5?'':folio(k)
  let body=''
- if(p===0)body=`<h2>빈 승강장</h2><p>${incident}</p>${paths()}<small>연습용 가상 기록 · 숫자는 장면 번호, 화살표는 이동 순서입니다.</small><p>이본은 이야기가 다르게 전해진 한 판본이다. TEM에서는 한 회차의 장면 경로를 ‘실’이라고 부른다. 여기서 세 실을 몇 묶음으로 나누고 싶은지 잠깐 생각해 보자.</p>${paper('case')}`
+ if(p===0)body=`<h2>빈 승강장</h2><p>${incident}</p>${paths()}<small>연습용 가상 기록 · 숫자는 장면 번호, 화살표는 이동 순서입니다.</small><p>이본은 이야기가 다르게 전해진 한 판본이다. TEM에서는 한 회차의 장면 경로를 ‘실’이라고 부른다. 번호가 같으면 같은 사건일까? 세 실을 한 기준으로 묶을 수 있는지부터 의심해 보자.</p>${paper('case')}`
  if(p===1||p===2)body=`<p>${incident}</p>${paths()}${p===2?'<blockquote>'+esc(d.question)+'</blockquote>':''}${form}<small>제출한 원문은 남겨 두고, 생각이 달라지면 최종 판정에 기록합니다.</small>`
  if(p===3){
   const [title,a,b,c,q,opts,correct,why]=pages[j],hit=d['pass'+j]
   body=`<div class="line"><div class="eyebrow">교재 · ${j+1} / ${pages.length}</div><small>집합과 관계</small></div>
   <div class="tem-pages">${pages.map((page,i)=>`<button data-page="${i}" aria-label="${page[0]}" class="${j===i?'active':''}" ${i&&!d['pass'+(i-1)]?'disabled':''}>${i+1}${d['pass'+i]?' ✓':''}</button>`).join('')}</div>
   <article><h2>${title}</h2><p>${a}</p><p>${b}</p><p>${c}</p></article>${paper('p'+j)}
+  ${j===5?'<div class="stack notice"><h3>TEM v2.0 · 같은 번호가 같은 사건일까?</h3><p>'+contextLesson+'</p><p>'+contextQuestion+'</p></div>':''}
   <div class="tem-quiz stack"><h3>${q}</h3>${opts.map((opt,i)=>`<button data-choice="${i}" ${hit?'disabled':''}>${hit&&i===correct?'✓ ':''}${opt}</button>`).join('')}
   <output id="reason" aria-live="polite">${hit?why:''}</output></div>
   ${j<pages.length-1?`<button class="primary" data-page="${j+1}" ${hit?'':'disabled'}>다음 쪽 →</button>`:hit?form:''}`
  }
  if(p===4){
-  body=`<h2>세 실로 규칙 시험하기</h2><p>먼저 공통 장면의 순서와 전체 순서를 기준으로 결과를 예상해 봐. 그런 다음 1–6의 숫자를 한 실 안에서 중복 없이 입력해 새로운 사례를 만들어 봐. 판정 규칙을 바꿔 가며 두 종류 이상의 결과를 각각 기록해 두자.</p>${paths()}${field(prompts[4][0])}
+  body=`<div class="eyebrow">TEM v2.0 · 소급적 재구성</div><h2>같은 편지를 세 번 읽는다면</h2>
+  <p>가상 사례 · 한 관객의 해석을 시점별로 기록해 봐. 경로가 같아도 의미가 달라지는지 확인하는 선택 실험이야. 이미 작성한 실험 기록도 그대로 이어갈 수 있어.</p>
+  ${revisits.slice(0,1+(d.reveal||0)).map(([when,line],i)=>'<div class="notice"><h3>'+when+'</h3><p>'+line+'</p></div>'+field(['meaning'+i,'지금 이 편지는 어떤 뜻일까?'])).join('')}
+  ${(d.reveal||0)<2?done?'':'<button id="revealContext">다음 시점 열기 →</button>':field(revisionPrompt)}
+  <h2>세 실로 규칙 시험하기</h2><p>먼저 공통 장면의 순서와 전체 순서를 기준으로 결과를 예상해 봐. 그런 다음 1–6의 숫자를 한 실 안에서 중복 없이 입력해 새로운 사례를 만들어 봐. 판정 규칙을 바꿔 가며 두 종류 이상의 결과를 각각 기록해 두자.</p>${paths()}${field(prompts[4][0])}
   <div class="stack" id="sandbox" ${d.started?'':'hidden'}>
   <label>판정 규칙${pick('method',methods)}</label>
   <div class="tem-inputs">${original.map((x,i)=>`<label>실 ${'ABC'[i]}<input inputmode="numeric" maxlength="6" data-tem="route${i}" value="${esc(d['route'+i]??x)}" ${done?'readonly':''}></label>`).join('')}</div>
@@ -158,6 +171,10 @@ export function inquiryView(r,folio,esc){
  <h2>TEM의 기존 검토와 비교</h2>${paths()}<p>공통 장면만 남기면 AB와 BC는 모두 1 → 4로 일치한다. AC에서는 2와 3의 순서가 뒤집힌다. 중간 실 B가 결정적인 장면들을 건너뛴 덕분에 서로 충돌하는 두 실이 각각 B와 양립한다.</p>
  <p>TEM의 2026년 11월 23일 검토에서도 이 문제를 다뤘다. 공통 부분에서 충돌하지 않는다는 ‘양립’과 이본을 한 묶음으로 분류하는 ‘동치’를 구분하자는 제안이다. 이 반례가 관객의 기억까지 서로 다르다고 증명해 주지는 않는다.</p>
  <p>대안으로 전체 순서가 완전히 일치하는 실끼리 묶을 수 있다. 이 기준은 동치관계지만 한 장면만 생략해도 다른 묶음이 된다. 이 비용을 감수할지는 연구 목적에 달려 있다.</p>
+ <h2>v2.0이 바꾼 질문</h2>
+ <p>경로 기록은 관객이 무엇을 보았는지 알려 준다. 그 관객이 나중에 앞 장면을 어떻게 이해하는지는 별도로 확인해야 한다. 폭로가 재해석할 기회를 주어도 실제 해석은 그대로일 수 있다. 새 장면 없이 해석이 바뀌어도 그 원인이 무엇인지는 더 조사해야 한다.</p>
+ <p>같은 번호를 유지한 이유가 관측을 위한 것인지, 같은 사건이라고 가정한 것인지 네 판정을 다시 읽어 봐. 어느 쪽이든 반대 사례를 하나 만들어 보자.</p>
+ <a href="https://github.com/parkdohhan/The-Etched-Mutation/blob/main/docs/TEM-v2-261218.md" target="_blank" rel="noopener noreferrer">이본론 v2.0 초안 · 2절과 4절 ↗</a>
  <a href="https://github.com/parkdohhan/The-Etched-Mutation/blob/main/docs/THEORY-261107.md" target="_blank" rel="noopener noreferrer">TEM 이론 문서 · 6절과 13절 ↗</a><blockquote>${esc(d.question)}<br>${esc(d.rule)}<br>${esc(d.finding)}</blockquote>${form}`
  if(p===7)body=`<h2>최초 가설을 다시 읽어 봐</h2><blockquote>${esc(d.rule)}<br>${esc(d.predict)}<br>${esc(d.risk)}</blockquote>
  <p>판정할 대상은 네가 제안한 같은 기억의 기준이다. 기준을 유지해도 좋다. 원래 의문에 답하려면 어떤 정보가 더 필요한지도 남겨 둬.</p>
@@ -188,6 +205,7 @@ export function bindInquiry(r,{save,render,append,finish}){
    if(p===4&&d.started)document.getElementById('labResult').innerHTML=experiment(d)
    warn('');save()
  })
+ click('#revealContext',()=>{d.reveal=Math.min(2,(d.reveal||0)+1);refresh()})
  click('#startLab',()=>{if(!d.prediction?.trim())return warn('먼저 예상한 판정을 적어 주세요.');d.started=true;refresh()})
  click('#restoreCase',()=>{original.forEach((s,i)=>d['route'+i]=s);refresh()})
  click('#capture',()=>{
@@ -205,7 +223,8 @@ export function bindInquiry(r,{save,render,append,finish}){
    if(p===7&&!decisions.includes(d.decision))return warn('판정을 선택해 주세요.')
    const missing=prompts[p].find(([k])=>!d[k]?.trim())
    if(missing){warn('빠진 기록이 있어요. '+missing[1]);document.querySelector('[data-tem="'+missing[0]+'"]')?.focus();return}
-   const text=[p===4?d.log.join('\n'):p===7?d.decision:'',...prompts[p].map(([k,label])=>label+'\n'+d[k])].filter(Boolean).join('\n\n')
+   const extra=p===4?[...revisits.map(([when],i)=>d['meaning'+i]?.trim()?when+' · '+d['meaning'+i]:''),d.revisionNote].filter(Boolean):[]
+   const text=[...extra,p===4?d.log.join('\n'):p===7?d.decision:'',...prompts[p].map(([k,label])=>label+'\n'+d[k])].filter(Boolean).join('\n\n')
    if(p===2)r.initial={raw:text,at:new Date().toISOString()}
    if(p>0)append(r,stages[p],text)
    if(p===7){r.final=text;r.finished=true;finish()}

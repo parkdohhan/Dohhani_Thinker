@@ -52,3 +52,22 @@ test('all eight steps supply current material and an explanation to the study pa
  assert.match(trial.material,/공통으로 등장/)
  assert.doesNotMatch(JSON.stringify(trial),/기존 검토|추이성이 깨진다/)
 })
+
+test('TEM v2 keeps page six progress and allows rejecting the partition premise',()=>{
+ const r={phase:3,inquiry:{page:5,pass5:true,explain:'이전 답안'},ink:{p5:{text:'필기'}}}
+ const html=inquiryView(r,()=>'',s=>s||'')
+ assert.match(html,/이전 답안/)
+ assert.match(html,/거부하거나 판단을 보류/)
+ assert.match(studyContext(r).material.join(' '),/같은 번호/)
+ assert.equal(r.ink.p5.text,'필기')
+})
+test('study partner sees only revealed evidence and the model link opens after the trial',()=>{
+ const r={phase:4,inquiry:{}}
+ assert.equal(studyContext(r).material.revisits.length,1)
+ assert.doesNotMatch(inquiryView(r,()=>'',v=>v||''),/기차표의 날짜|TEM-v2-261218/)
+ r.inquiry.reveal=2
+ assert.equal(studyContext(r).material.revisits.length,3)
+ assert.match(inquiryView(r,()=>'',v=>v||''),/기차표의 날짜/)
+ r.phase=6
+ assert.match(inquiryView(r,()=>'',v=>v||''),/TEM-v2-261218/)
+})
