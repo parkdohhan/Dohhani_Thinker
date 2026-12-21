@@ -122,9 +122,9 @@
   let online = navigator.onLine;
   const dirtyEntries = new Set();
   const deletedEntries = new Set();
-  let dirtyAppState = false;
+  let dirtyAppState = false, appStateRevision = 0;
 
-  function newVault() { return { entries: [], terms: [], patterns: [], questions: [], settings: { artAesthetic: "cha", curatorNote: "", unpublishedIds: [], kitsTaken: [], tourSeenAt: "" } }; }
+  function newVault() { return { entries: [], terms: [], patterns: [], questions: [], settings: { artAesthetic: "cha", curatorNote: "", unpublishedIds: [], kitsTaken: [], tourSeenAt: "", diary: window.PILSA_DIARY_CORE.normalize() } }; }
 
   /* 역번역 (reverse translation) — the four categories a diff can fall into */
   const REV_CATEGORIES = ["lexis-register", "connectives", "structure", "articles-prepositions"];
@@ -609,6 +609,7 @@
         // set once the intro tour has been finished or skipped; synced, so it
         // doesn't reappear on a second device
         tourSeenAt: (v.settings && typeof v.settings.tourSeenAt === "string") ? v.settings.tourSeenAt : "",
+        diary: window.PILSA_DIARY_CORE.normalize(v.settings && v.settings.diary),
       },
     };
   }
@@ -705,7 +706,7 @@
     touchEntry(e);
     renderEntry();
   }
-  function touchAppState() { dirtyAppState = true; scheduleSync(); cacheLocal(); }
+  function touchAppState() { dirtyAppState = true; appStateRevision++; scheduleSync(); cacheLocal(); }
 
   /* ─────────────────────── TERMS ─────────────────────── */
   let termWords = new Set();
@@ -831,6 +832,11 @@
         const rPatterns = Array.isArray(ar.data.patterns) ? ar.data.patterns : [];
         const rQuestions = Array.isArray(ar.data.questions) ? ar.data.questions : [];
         const rSettings = ar.data.settings || {};
+        // Merge diary by dated record even when unrelated app settings are newer.
+        const diaryCore = window.PILSA_DIARY_CORE;
+        const localDiary = state.settings.diary;
+        const mergedDiary = diaryCore.merge(localDiary, rSettings.diary);
+        const diaryNeedsPush = diaryCore.localIsNewer(localDiary, rSettings.diary);
         const remoteNewer = !state.__appUpdatedAt || String(ar.data.updated_at) >= String(state.__appUpdatedAt);
         if (remoteNewer) {
           state.terms = normVault({ terms: rTerms }).terms;
@@ -844,6 +850,8 @@
           else dirtyAppState = true;
         }
         else dirtyAppState = true;
+        state.settings.diary = mergedDiary;
+        if (diaryNeedsPush) { dirtyAppState = true; appStateRevision++; }
       } else if (!ar.data) {
         dirtyAppState = true; // no remote row yet — create it
       }
@@ -882,6 +890,7 @@
         if (!error) dirtyEntries.delete(id);
       }
       if (dirtyAppState) {
+        const revision = appStateRevision;
         const row = { user_id: user.id, terms: state.terms, patterns: state.patterns, questions: state.questions, settings: state.settings, updated_at: nowISO() };
         const put = () => sb.from("app_state").upsert(row, { onConflict: "user_id" }).select().maybeSingle();
         let { data, error } = await put();
@@ -893,7 +902,11 @@
             ({ data, error } = await put());
           }
         }
-        if (!error) { dirtyAppState = false; if (data) state.__appUpdatedAt = data.updated_at; }
+        if (!error) {
+          if (revision === appStateRevision) dirtyAppState = false;
+          else syncAgain = true;
+          if (data) state.__appUpdatedAt = data.updated_at;
+        }
       }
       setSync(dirtyEntries.size || dirtyAppState ? "offline" : "ok");
     } catch (err) {
@@ -935,6 +948,7 @@
     const sigBefore = state.entries.map((e) => e.id + ":" + e.updatedAt).sort().join("|");
     await pullAll();
     const sigAfter = state.entries.map((e) => e.id + ":" + e.updatedAt).sort().join("|");
+    if (parseHash().name === "diary" && window.PILSA_DIARY) window.PILSA_DIARY.refreshIfIdle(parseHash().arg);
     if (sigBefore === sigAfter) return; // nothing changed remotely
     refreshSourceDatalists();
     renderRecentList();
@@ -965,7 +979,7 @@
       "questionsBtn","questionsCount","questionsView","questionsSub","questionsFilter","questionsStarFilter","questionsCats","questionList",
       "askDock","askCtx","askNew","askMin","askLog","askSel","askForm","askInput","askSend","askFab",
       "libraryBtn","libraryCount","libraryView","librarySub","kitGrid",
-      "plannerBtn","plannerCount","plannerView",
+      "plannerBtn","plannerCount","plannerView","diaryBtn","diaryView",
       "wordsView","wordsSub","wordsFilter","wordsSort","wordsGrid","sentencesView","sentencesSub","sentencesFilter","sentenceList",
       "projectsBtn","projectsCount","projectsView","projectsSort","projectsFilter","projectsGrid","projectsKindFilter","projectsNewBtn",
       "projectDetailView","projectBackBtn","projectCuratorEditBtn","projectArtScroll","projectDetailTabs",
@@ -1019,10 +1033,11 @@
     const { name } = parseHash();
     // 패턴 페이지를 떠나면 선택 모드도 끝난다 — 돌아왔을 때 골라 둔 게 남아 있지 않게
     if (name !== "patterns" && patternsState.selecting) { patternsState.selecting = false; patSel.clear(); }
-    [D.emptyState, D.entryView, D.reverseView, D.wordsView, D.sentencesView, D.patternsView, D.questionsView, D.libraryView, D.projectsView, D.projectDetailView, D.plannerView].forEach((v) => (v.hidden = true));
+    [D.emptyState, D.entryView, D.reverseView, D.wordsView, D.sentencesView, D.patternsView, D.questionsView, D.libraryView, D.projectsView, D.projectDetailView, D.plannerView, D.diaryView].forEach((v) => (v.hidden = true));
     D.searchScrim.hidden = true;
-    [D.searchBtn, D.wordsBtn, D.sentencesBtn, D.patternsBtn, D.questionsBtn, D.libraryBtn, D.projectsBtn, D.plannerBtn].forEach((b) => b.classList.remove("is-on"));
+    [D.searchBtn, D.wordsBtn, D.sentencesBtn, D.patternsBtn, D.questionsBtn, D.libraryBtn, D.projectsBtn, D.plannerBtn, D.diaryBtn].forEach((b) => b.classList.remove("is-on"));
     if (name === "planner") { D.plannerBtn.classList.add("is-on"); D.plannerView.hidden = false; if (window.PILSA_PLANNER) window.PILSA_PLANNER.route(parseHash().arg); }
+    else if (name === "diary") { D.diaryBtn.classList.add("is-on"); D.diaryView.hidden = false; window.PILSA_DIARY.route(parseHash().arg); }
     else if (name === "library") { D.libraryBtn.classList.add("is-on"); D.libraryView.hidden = false; renderLibraryView(); }
     else if (name === "patterns") { D.patternsBtn.classList.add("is-on"); D.patternsView.hidden = false; renderPatternsView(); }
     else if (name === "questions") { D.questionsBtn.classList.add("is-on"); D.questionsView.hidden = false; renderQuestionsView(); }
@@ -3928,7 +3943,7 @@
   // 지금 무엇을 보고 있는지 — 모델에 보낼 것(forModel)과 노트에 남길 것
   function askContext() {
     const { name } = parseHash();
-    const PAGE = { patterns: "나의 패턴", questions: "질문 노트", words: "나의 단어", sentences: "나의 문장", library: "서가", projects: "프로젝트" };
+    const PAGE = { patterns: "나의 패턴", questions: "질문 노트", words: "나의 단어", sentences: "나의 문장", library: "서가", projects: "프로젝트", diary: "다이어리" };
     const page = PAGE[name] || "";
     const out = { forModel: { page, selection: askUI.sel }, entryId: "", label: page, selection: askUI.sel };
     const e = (name === "daily" || !name) ? currentEntry() : null;
@@ -4467,12 +4482,15 @@
     return m;
   }
   async function signOut() {
+    await flushSyncNow();
+    if (dirtyAppState && !confirm("아직 서버에 저장되지 않은 기록이 있습니다. 로그아웃하면 이 기기의 미동기화 기록을 잃을 수 있습니다. 계속할까요?")) return;
     await beaconFlush();
     try { localStorage.removeItem(cacheKey()); } catch (_) {}
     await sb.auth.signOut();
   }
   function showAuthScreen() {
     D.authView.hidden = false; D.app.hidden = true;
+    if (window.PILSA_DIARY) window.PILSA_DIARY.clear();
     setAuthMode("signin");
   }
   async function onAuthed(session) {
@@ -4491,8 +4509,9 @@
     await pullAll();
     refreshSourceDatalists();
     renderRecentList(); renderSidebarCounts();
-    // re-render whatever view is active
-    renderRoute();
+    // Keep an active diary input intact during initial synchronization.
+    if (parseHash().name === "diary" && window.PILSA_DIARY) window.PILSA_DIARY.refreshIfIdle(parseHash().arg);
+    else renderRoute();
     renderAskLog();   // 최근 질문 목록 — 클라우드에서 받아 온 질문 노트로
     // first run: show the tour once the real settings have arrived, so a second
     // device doesn't replay it
@@ -4520,7 +4539,11 @@
       const n = parsed.entries.length;
       if (!confirm(`백업에서 ${n}개의 필사를 가져옵니다.\n현재 데이터(${state.entries.length}개)를 대체하고, 클라우드에도 덮어씁니다. 계속할까요?`)) return;
       const oldIds = new Set(state.entries.map((e) => e.id));
+      const previousDiary = state.settings.diary;
       state = normVault(parsed);
+      // Older backups contain no diary. Never discard these newer private records.
+      state.settings.diary = window.PILSA_DIARY_CORE.merge(previousDiary, state.settings.diary);
+      appStateRevision++;
       rebuildTermIndex();
       const newIds = new Set(state.entries.map((e) => e.id));
       for (const id of oldIds) if (!newIds.has(id)) { deletedEntries.add(id); }
@@ -4570,6 +4593,7 @@
     D.kitGrid.addEventListener("click", (ev) => { const b = ev.target.closest("[data-kit]"); if (b) takeKit(b.dataset.kit); });
     D.projectsBtn.addEventListener("click", () => go("#projects"));
     D.plannerBtn.addEventListener("click", () => { go("#planner"); autoCloseSidebarIfNarrow(); });
+    D.diaryBtn.addEventListener("click", () => { go("#diary"); autoCloseSidebarIfNarrow(); });
     D.exportBtn.addEventListener("click", exportJSON);
     D.importBtn.addEventListener("click", () => D.importInput.click());
     D.importInput.addEventListener("change", () => { importJSON(D.importInput.files && D.importInput.files[0]); D.importInput.value = ""; });
@@ -5180,6 +5204,11 @@
       sb, root: D.plannerView, go, toast, openModal, closeModal, setSync,
       getUser: () => user,
       setCount: (n) => { D.plannerCount.textContent = n ? String(n) : ""; },
+    });
+    window.PILSA_DIARY.mount({
+      root: D.diaryView, go,
+      getDiary: () => state.settings.diary,
+      save: touchAppState,
     });
     try {
       const { data } = await sb.auth.getSession();
