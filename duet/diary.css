@@ -202,3 +202,28 @@
 .diary-view.di-focus .di-canvas-wrap{max-width:none}
 @media(max-width:1100px) and (min-width:681px){.shell.diary-shell{grid-template-columns:195px minmax(0,1fr)}.shell.diary-shell.rail-collapsed{grid-template-columns:0 minmax(0,1fr)}}
 @media(max-width:680px){.diary-view .di-drawing-bar{top:62px}.diary-view.di-focus .di-drawing-bar{top:0}.diary-view .di-date{height:82px}.diary-view .di-drawing-row .di-penbar{gap:3px}.diary-view .di-drawing-row .di-btn{padding:7px 8px}.diary-view .di-size input{width:65px}}
+
+/* Keep Safari's native selection/edit callout off the writing surface and
+   its surrounding chrome. Text inputs are explicitly still selectable. */
+.diary-view.di-writing,
+.diary-view.di-writing .di-drawing-paper,
+.diary-view.di-writing .di-drawing-bar,
+.diary-view.di-writing .di-canvas-wrap,
+.diary-view.di-writing .di-canvas,
+body.di-focus-open #app {
+  -webkit-touch-callout:none;
+  -webkit-user-select:none;
+  user-select:none;
+}
+.diary-view.di-writing .di-canvas-wrap,
+.diary-view.di-writing .di-canvas {
+  touch-action:none;
+  -webkit-user-drag:none;
+  -webkit-tap-highlight-color:transparent;
+}
+.diary-view.di-writing input:not([type=range]):not([type=checkbox]),
+.diary-view.di-writing textarea {
+  -webkit-touch-callout:default;
+  -webkit-user-select:text;
+  user-select:text;
+}

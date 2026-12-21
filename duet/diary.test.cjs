@@ -94,3 +94,30 @@ assert.equal(paint.strokes[0].points.length,2);
 console.log('PASS: calendar arithmetic, diary navigation and edit/save actions, half-year goals across months, legacy notes, goal pages and deletion, shared schedules, record merge and stroke normalization.');
 
 assert(C.canDraw('pen'));assert(!C.canDraw('touch',true));assert(!C.canDraw('mouse'));assert(C.canDraw('mouse',true));assert.equal(C.paperHeight(undefined),1.7);assert.equal(C.paperHeight(99),5.3);assert.equal(C.normStroke({space:'paper',tool:'pencil',size:3,points:[[.2,2.2,.8]]}).points[0][1],2.2);assert.equal(C.normStroke({space:'paper',tool:'pencil',points:[[.2,2.2,.8]]}).points[0][2],.8);console.log('PASS: pen-only input, bounded expansion, pressure preservation');
+
+// iPad callout hardening: the paper cancels native touch/selection gestures
+// without interfering with the Pointer Events used by ink and finger scroll.
+{
+ const model=C.normalize({goals:{paint:{month:'2026-12',title:'paint'}}});
+ const events={},native={},opts={}; let scroll=0,cleared=0,blurred=0;
+ const brush={save(){},restore(){},beginPath(){},moveTo(){},lineTo(){},stroke(){},fillRect(){},clearRect(){},setTransform(){}};
+ const paper={addEventListener(n,fn,o){native[n]=fn;opts[n]=o}};
+ const sheet={parentElement:paper,width:0,height:0,isConnected:true,getContext:()=>brush,
+  getBoundingClientRect:()=>({left:0,top:0,width:720,height:1224}),setPointerCapture(){},
+  addEventListener(n,fn){events[n]=fn}};
+ const writingRoot={...root,querySelector:s=>s==='.di-canvas'?sheet:null};
+ const testWindow={DUET_DIARY_CORE:C,getSelection:()=>({rangeCount:1,removeAllRanges(){cleared++}}),scrollBy(x,y){scroll+=y}};
+ const testDoc={...doc,activeElement:{matches:()=>true,blur(){blurred++}}};
+ vm.runInNewContext(fs.readFileSync(require.resolve('./diary.js'),'utf8'),{window:testWindow,document:testDoc,console,Date,devicePixelRatio:1});
+ const module=testWindow.DUET_DIARY;module.mount({root:writingRoot,getDiary:()=>model,save:()=>true,go:()=>{}});module.route(['goal','paint','1','2026-12']);
+ for(const n of ['touchstart','touchmove','touchend','touchcancel','gesturestart','gesturechange','gestureend','contextmenu','selectstart','dragstart','dblclick']){
+  assert.equal(opts[n].passive,false,n);
+  let prevented=false;native[n]({cancelable:true,preventDefault(){prevented=true}});assert(prevented,n);
+ }
+ const fire=(n,extra)=>{let prevented=false;events[n]({cancelable:true,preventDefault(){prevented=true},button:0,pointerId:5,clientX:120,clientY:120,pressure:.6,...extra});return prevented};
+ assert(fire('pointerdown',{pointerType:'touch'}));fire('pointermove',{pointerType:'touch',clientY:180});fire('pointerup',{pointerType:'touch'});assert.equal(scroll,-60);assert.equal(model.goals.paint.strokes.length,0);
+ assert(fire('pointerdown',{pointerType:'mouse'}));fire('pointerup',{pointerType:'mouse'});assert.equal(model.goals.paint.strokes.length,0);
+ assert(fire('pointerdown',{pointerType:'pen'}));fire('pointermove',{pointerType:'pen',clientX:150,clientY:160,pressure:.8});fire('pointerup',{pointerType:'pen'});
+ assert.equal(model.goals.paint.strokes.length,1);assert.equal(model.goals.paint.strokes[0].points.length,2);assert.equal(model.goals.paint.strokes[0].points[1][2],.8);assert(cleared>0);assert(blurred>0);
+ console.log('PASS: native iPad callouts suppressed, finger scrolling and Pencil strokes remain independent');
+}
