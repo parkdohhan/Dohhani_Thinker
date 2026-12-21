@@ -1,0 +1,75 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const C=require('../diary-core.js');
+
+assert.equal(C.weekStart('2026-12-22'),'2026-12-21');
+assert.equal(C.shiftDay('2028-02-28',1),'2028-02-29');
+assert.equal(C.shiftDay('2026-12-31',1),'2027-01-01');
+assert.equal(C.shiftMonth('2026-12',1),'2027-01');
+assert.equal(C.monthCells('2026-12').length,35);
+assert.equal(C.monthCells('2026-12')[0],'2026-11-30');
+assert.equal(C.monthCells('2026-12').at(-1),'2027-01-03');
+
+// Build a tiny deterministic DOM event harness for the diary module itself.
+// No actual localStorage, network, or browser session is required.
+const data=C.normalize(),handlers={};
+let saved=0;
+const progress={textContent:''};
+const root={innerHTML:'',hidden:false,contains(){return false;},addEventListener(name,cb){handlers[name]=cb;},
+  querySelectorAll(){return [];},querySelector(sel){return sel==='#di-progress'?progress:null;}};
+const window={PILSA_DIARY_CORE:C};
+const doc={activeElement:null};
+vm.runInNewContext(fs.readFileSync(require.resolve('../diary.js'),'utf8'),{window,document:doc,crypto:{randomUUID:()=>'goal-1'},confirm:()=>true,console,Date});
+const D=window.PILSA_DIARY;
+function route(s){D.route(s.split('/').slice(1));}
+D.mount({root,getDiary:()=>data,save:()=>saved++,go:route});
+const click=(act,other={})=>handlers.click({target:{closest:()=>({dataset:{diAct:act,...other}})}});
+const type=(field,value,other={},eventType='input')=>{
+ const target={dataset:{diField:field,...other},value,checked:value===true,type:field==='done'?'checkbox':'text',style:{},scrollHeight:420,closest:()=>({classList:{toggle(){}}})};
+ handlers[eventType]({type:eventType,target});
+};
+route('#diary/month/2026-12');
+assert.match(root.innerHTML,/월별 목표/);
+assert.equal((root.innerHTML.match(/data-di-act="day"/g)||[]).length,35);
+click('day',{date:'2026-12-22'});
+assert.match(root.innerHTML,/정신상태 확인표/);
+type('schedule','수영 19:00',{i:'0'});
+type('health','7시간',{k:'sleep'});
+type('task','철학 읽기',{i:'0'});
+type('done',true,{i:'0'},'change');
+assert.equal(data.days['2026-12-22'].health.sleep,'7시간');
+assert.equal(data.days['2026-12-22'].tasks[0].done,true);
+assert.equal(progress.textContent,'1/1 완료');
+click('page',{page:'2'});
+type('journal','오늘의 생각',{i:'0'});
+assert.equal(data.days['2026-12-22'].journal[0],'오늘의 생각');
+click('week-back');
+assert.match(root.innerHTML,/수영 19:00/);
+assert.equal((root.innerHTML.match(/data-di-act="day"/g)||[]).length,7);
+click('tab',{kind:'month'});
+assert.match(root.innerHTML,/수영 19:00/);
+handlers.submit({target:{matches:()=>true,elements:{title:{value:'소설 완성'}}},preventDefault(){}});
+assert.match(root.innerHTML,/브레인스토밍/);
+type('brainstorm','첫 장면의 구도');
+click('page',{page:'2'});
+type('goal-notes','1장 퇴고',{i:'0'});
+assert.equal(data.goals['goal-1'].notes[0],'1장 퇴고');
+assert.equal(data.goals['goal-1'].brainstorm,'첫 장면의 구도');
+click('month-back');
+assert.match(root.innerHTML,/소설 완성/);
+click('goal',{id:'goal-1'});
+click('delete-goal');
+assert.equal(data.goals['goal-1'].deleted,true);
+assert.doesNotMatch(root.innerHTML,/소설 완성/);
+assert(saved>=8);
+const remote={days:{'2026-12-21':{...C.blankDay(),updatedAt:'2026-12-21T00:00:00Z'}},goals:{}};
+assert.equal(Object.keys(C.merge(data,remote).days).length,2);
+assert.equal(C.merge(data,remote).days['2026-12-22'].schedule[0],'수영 19:00');
+assert(C.localIsNewer(data,remote));
+const g={month:'2026-12',updatedAt:'2026-12-21T00:00:00Z',title:'read'};
+assert(C.merge({goals:{a:g}},{goals:{a:{...g,deleted:true,updatedAt:'2026-12-22T00:00:00Z'}}}).goals.a.deleted);
+assert.equal(Object.keys(C.normalize({days:{'2026-02-30':{}},goals:{constructor:g}}).days).length,0);
+const paint=C.normGoal({...g,strokes:[{color:'blue',points:[[.1,.2],[.5,.8]]}]});
+assert.equal(paint.strokes[0].points.length,2);
+console.log('PASS: calendar arithmetic, diary navigation and edit/save actions, goal pages and deletion, shared schedules, record merge and stroke normalization.');
