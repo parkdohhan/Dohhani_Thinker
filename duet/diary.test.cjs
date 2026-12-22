@@ -100,7 +100,8 @@ assert(C.canDraw('pen'));assert(!C.canDraw('touch',true));assert(!C.canDraw('mou
 {
  const model=C.normalize({goals:{paint:{month:'2026-12',title:'paint'}}});
  const events={},native={},opts={}; let scroll=0,cleared=0,blurred=0;
- const brush={save(){},restore(){},beginPath(){},moveTo(){},lineTo(){},stroke(){},fillRect(){},clearRect(){},setTransform(){}};
+ const composites=[],stack=[];
+ const brush={globalCompositeOperation:'source-over',save(){stack.push(this.globalCompositeOperation)},restore(){this.globalCompositeOperation=stack.pop()},beginPath(){},moveTo(){},lineTo(){},stroke(){composites.push(this.globalCompositeOperation)},fillRect(){},clearRect(){},setTransform(){}};
  const paper={addEventListener(n,fn,o){native[n]=fn;opts[n]=o}};
  const sheet={parentElement:paper,width:0,height:0,isConnected:true,getContext:()=>brush,
   getBoundingClientRect:()=>({left:0,top:0,width:720,height:1224}),setPointerCapture(){},
@@ -120,4 +121,24 @@ assert(C.canDraw('pen'));assert(!C.canDraw('touch',true));assert(!C.canDraw('mou
  assert(fire('pointerdown',{pointerType:'pen'}));fire('pointermove',{pointerType:'pen',clientX:150,clientY:160,pressure:.8});fire('pointerup',{pointerType:'pen'});
  assert.equal(model.goals.paint.strokes.length,1);assert.equal(model.goals.paint.strokes[0].points.length,2);assert.equal(model.goals.paint.strokes[0].points[1][2],.8);assert(cleared>0);assert(blurred>0);
  console.log('PASS: native iPad callouts suppressed, finger scrolling and Pencil strokes remain independent');
+ assert.match(writingRoot.innerHTML,/지우개/);
+ click('tool',{tool:'eraser'});type('size','42');
+ fire('pointerdown',{pointerType:'pen',clientX:125,clientY:125});
+ fire('pointermove',{pointerType:'pen',clientX:140,clientY:140});
+ fire('pointerup',{pointerType:'pen'});
+ assert.equal(model.goals.paint.strokes.length,2);
+ const eraser=model.goals.paint.strokes[1];
+ assert.equal(eraser.tool,'eraser');assert.equal(eraser.size,42);
+ assert(composites.includes('destination-out'));
+ assert.equal(brush.globalCompositeOperation,'source-over');
+ const restored=C.normalize(JSON.parse(JSON.stringify(model)));
+ assert.equal(restored.goals.paint.strokes[1].tool,'eraser');assert.equal(restored.goals.paint.strokes[1].size,42);
+ composites.length=0;module.route(['goal','paint','1','2026-12']);
+ assert(composites.includes('destination-out'),'eraser is replayed after reopening');
+ composites.length=0;click('undo');
+ assert.equal(model.goals.paint.strokes.length,1);
+ assert(!composites.includes('destination-out'),'undo restores original un-erased stroke');
+ click('tool',{tool:'pencil'});fire('pointerdown',{pointerType:'pen'});fire('pointerup',{pointerType:'pen'});
+ assert.equal(model.goals.paint.strokes[1].size,3,'eraser size does not change pencil width');
+ console.log('PASS: partial eraser composition, saved eraser replay, undo, distinct widths');
 }

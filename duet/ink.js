@@ -11,7 +11,7 @@ export function strokeKey(s){
 export function packStroke(s,styles){
  const c=s.kind==='highlight'?3:s.color===LEGACY[2]?2:1
  const legacy=[c,...s.points.flatMap(p=>p.slice(0,2))]
- styles[strokeKey(legacy)]={kind:s.kind,color:s.color,width:s.width,pressure:s.kind==='pen'?s.points.map(p=>Math.round(p[2]*100)):undefined}
+ styles[strokeKey(legacy)]={kind:s.kind,color:s.color,width:s.width,pressure:(s.kind==='pen'||s.kind==='pencil')?s.points.map(p=>Math.round((p[2]??.5)*100)):undefined}
  return legacy
 }
 export function unpackStroke(s,styles){
@@ -21,6 +21,25 @@ export function unpackStroke(s,styles){
  const meta=styles?.[strokeKey(s)]
  if(meta){points.forEach((p,i)=>p[2]=(meta.pressure?.[i]??50)/100);return {color:meta.color,width:meta.width,kind:meta.kind,points}}
  return {color:LEGACY[c]||LEGACY[1],width:c===3?24:3.8,kind:c===3?'highlight':'legacy',points}
+}
+// The same graphite grain as the diary, seeded by geometry so incremental
+// painting, redraws, PNG exports, and saved notes have the same appearance.
+export function graphiteSegment(c,color,width,a,b,index){
+ const x=a[0],y=a[1],X=b[0],Y=b[1],pressure=((a[2]??.5)+(b[2]??.5))/2
+ const w=width*(.38+1.24*pressure)
+ let seed=(Math.round(x*991)^Math.round(y*613)^Math.round(X*173)^Math.round(Y*257)^Math.imul(index+1,0x9e3779b9))||1
+ const rand=()=>{seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return (seed>>>0)/4294967296}
+ const n=Math.max(1,Math.ceil(Math.hypot(X-x,Y-y)/.9))
+ c.save();c.strokeStyle=c.fillStyle=color;c.lineCap=c.lineJoin='round'
+ c.globalAlpha=.16+.28*pressure;c.lineWidth=w*.48;c.beginPath();c.moveTo(x,y);c.lineTo(X+.001,Y);c.stroke()
+ for(let i=0;i<=n;i++){const t=i/n,cx=x+(X-x)*t,cy=y+(Y-y)*t
+  for(let k=0;k<Math.max(3,Math.ceil(w*2.8));k++){
+   const angle=rand()*Math.PI*2,rad=Math.sqrt(rand())*w*.66
+   c.globalAlpha=(.08+.40*pressure)*(.25+.75*rand());const d=.32+rand()*.68
+   c.fillRect(cx+Math.cos(angle)*rad,cy+Math.sin(angle)*rad,d,d)
+  }
+ }
+ c.restore()
 }
 function gap(x,y,a,b){
  const dx=b[0]-a[0],dy=b[1]-a[1],d=dx*dx+dy*dy
@@ -56,7 +75,7 @@ const css=`
 .duet-ink .ink-options button{min-width:32px;min-height:36px;font-size:12px;padding:5px 7px;flex:none}
 .duet-ink .swatch{display:block;width:19px;height:19px;border:1px solid #0002;border-radius:50%}
 .duet-ink .ink-canvas-scroll{background:#e7e9e4;padding:16px 12px;overflow:auto;overscroll-behavior:contain;min-height:160px;scrollbar-width:thin;position:relative}
-.duet-ink .ink-sheet{position:relative;margin:auto;box-shadow:0 3px 14px #182a2925;background:#fffefa;flex:none}
+.duet-ink .ink-sheet{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;position:relative;margin:auto;box-shadow:0 3px 14px #182a2925;background:#fffefa;flex:none}
 .duet-ink .ink-sheet canvas{display:block;width:100%;height:100%;max-width:none;box-shadow:none;margin:0;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .duet-ink .ink-sheet canvas+canvas{position:absolute;inset:0}
 .duet-ink .ink-footer{background:var(--paper,#fdfcf9);display:flex;gap:3px;align-items:center;flex-wrap:wrap;padding:5px 8px;border-top:1px solid #dfe1dc}
@@ -76,6 +95,7 @@ const css=`
 `
 const icons={
  hand:'<path d="M8 13V5a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-5a1.5 1.5 0 0 1 3 0v6-3a1.5 1.5 0 0 1 3 0v6c0 5-3 8-7 8-3 0-5-2-7-5l-3-5c-1-2 1-3 3-1l2 2z"/>',
+ pencil:'<path d="m4 16 12-12 4 4L8 20l-5 1zM14 6l4 4M4 16l4 4"/>',
  pen:'<path d="m15 4 5 5M3 21l5-1L21 7l-5-5L4 15z"/>',
  highlight:'<path d="m9 18-5-5L16 1l6 6-12 12-4 1-3 3H1l3-6zM12 6l6 6"/>',
  erase:'<path d="m3 13 9-10a2 2 0 0 1 3 0l6 6a2 2 0 0 1 0 3l-9 9H9l-6-6a2 2 0 0 1 0-2zM8 8l9 9M12 21h10"/>',
@@ -92,7 +112,7 @@ export function notebook(host,r,key,title,text,save,read){
  note.pages??=[[]];if(!note.pages.length)note.pages.push([])
  let pencil=/iPad/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
  try{pencil=JSON.parse(localStorage.getItem('duet:pencil')??String(pencil))}catch{}
- let page=clamp(note.page||0,0,note.pages.length-1),mode=pencil?'pen':'hand',penColor=1,markColor=0,penWidth=3.8,markWidth=24,zoom=1,active=null,pointer=null,rect,changed=false,full=false
+ let page=clamp(note.page||0,0,note.pages.length-1),mode=pencil?'pencil':'hand',penColor=1,pencilColor=0,markColor=0,penWidth=3.8,pencilWidth=3,markWidth=24,zoom=1,active=null,pointer=null,rect,changed=false,full=false
  const history=makeHistory()
  host.innerHTML='<div class="duet-ink"><div class="ink-head"><div class="ink-title"></div><span class="ink-status" role="status">자동 저장</span></div><div class="ink-tools"></div><div class="ink-options"></div><div class="ink-canvas-scroll"><div class="ink-sheet"><canvas aria-hidden="true"></canvas><canvas aria-label="교재와 손글씨 필기 영역"></canvas></div></div><div class="ink-footer"></div><div class="ink-note-panel" hidden><div class="inkactions"></div><output aria-live="polite"></output><label>필기 판독문 · 수정 가능<textarea placeholder="직접 입력하거나 AI로 읽기"></textarea></label><details><summary>AI 판독 이력</summary><div class="history"></div></details></div></div>'
  const $=s=>host.querySelector(s)||workspace?.querySelector(s)
@@ -113,6 +133,7 @@ export function notebook(host,r,key,title,text,save,read){
  function renderStroke(c,s){
   const {kind,color,width,points:p}=unpackStroke(s,note.strokeStyles)
   if(!p?.length)return
+  if(kind==='pencil'){graphiteSegment(c,color,width,p[0],p[0],0);for(let j=1;j<p.length;j++)graphiteSegment(c,color,width,p[j-1],p[j],j);return}
   c.save();c.strokeStyle=color;c.fillStyle=color;c.lineCap=c.lineJoin='round'
   if(kind==='highlight'||kind==='legacy'){
    if(kind==='highlight'&&!color.startsWith('rgba'))c.globalAlpha=.36
@@ -163,11 +184,11 @@ export function notebook(host,r,key,title,text,save,read){
  }
  dialog.addEventListener('close',()=>{dialogObserver?.disconnect();finish();const pos=scroller.scrollTop/Math.max(1,scroller.scrollHeight);full=false;if(host.isConnected)host.append(workspace);dialog.remove();fullscreenBtn.innerHTML=symbol('full')+'<span class="tool-label">전체화면</span>';fullscreenBtn.setAttribute('aria-label','전체화면');fullscreenBtn.title='전체화면';fit();scroller.scrollTop=pos*scroller.scrollHeight})
  const toolButtons={}
- for(const [n,label] of [['hand','이동'],['pen','펜'],['highlight','형광펜'],['erase','지우개']])toolButtons[n]=btn('.ink-tools',label,()=>tool(n),n)
+ for(const [n,label] of [['hand','이동'],['pencil','연필'],['pen','펜'],['highlight','형광펜'],['erase','지우개']])toolButtons[n]=btn('.ink-tools',label,()=>tool(n),n)
  sep('.ink-tools')
  const undoBtn=btn('.ink-tools','취소',()=>restore('undo'),'undo'),redoBtn=btn('.ink-tools','복구',()=>restore('redo'),'redo')
  sep('.ink-tools')
- const modeBtn=btn('.ink-tools','',()=>{finish();pencil=!pencil;try{localStorage.setItem('duet:pencil',JSON.stringify(pencil))}catch{}tool(mode==='hand'?'pen':mode)})
+ const modeBtn=btn('.ink-tools','',()=>{finish();pencil=!pencil;try{localStorage.setItem('duet:pencil',JSON.stringify(pencil))}catch{}tool(mode==='hand'?'pencil':mode)})
  const zoomBtn=btn('.ink-footer','−',()=>setZoom(zoom-.25))
  const zoomLabel=btn('.ink-footer','100%',()=>setZoom(1));zoomLabel.title='화면에 맞추기';zoomLabel.setAttribute('aria-label','확대 100% · 화면 맞춤')
  btn('.ink-footer','＋',()=>setZoom(zoom+.25))
@@ -190,11 +211,12 @@ export function notebook(host,r,key,title,text,save,read){
   for(const [k,b] of Object.entries(toolButtons))b.setAttribute('aria-pressed',String(n===k))
   modeBtn.textContent=pencil?'펜슬 전용':'손가락 허용';modeBtn.setAttribute('aria-label',modeBtn.textContent);modeBtn.setAttribute('aria-pressed',String(pencil))
   $('.ink-options').replaceChildren()
-  if(n==='pen'||n==='highlight'){
-   const mark=n==='highlight',list=mark?highlights:palette
-   list.forEach(([color,label],i)=>{const b=btn('.ink-options',label,()=>{if(mark)markColor=i;else penColor=i;tool(n)});b.innerHTML='<span class="swatch" style="background:'+color+'"></span>';b.setAttribute('aria-pressed',String(i===(mark?markColor:penColor)))})
+  if(n==='pen'||n==='pencil'||n==='highlight'){
+   const mark=n==='highlight',graphite=n==='pencil',list=mark?highlights:graphite?[['#343534','흑연'],...palette.slice(1)]:palette
+   list.forEach(([color,label],i)=>{const b=btn('.ink-options',label,()=>{if(mark)markColor=i;else if(graphite)pencilColor=i;else penColor=i;tool(n)});b.innerHTML='<span class="swatch" style="background:'+color+'"></span>';b.setAttribute('aria-pressed',String(i===(mark?markColor:graphite?pencilColor:penColor)))})
    sep('.ink-options')
-   for(const w of mark?[16,24,38]:[2.2,3.8,6,10]){const b=btn('.ink-options',w===2.2?'0.4':w===3.8?'0.7':w===6?'1.0':w===10?'1.7':w===16?'얇게':w===24?'보통':'굵게',()=>{if(mark)markWidth=w;else penWidth=w;tool(n)});b.setAttribute('aria-pressed',String(w===(mark?markWidth:penWidth)))}
+   const widths=mark?[16,24,38]:graphite?[1.5,3,5,8]:[2.2,3.8,6,10]
+   for(const w of widths){const b=btn('.ink-options',mark?(w===16?'얇게':w===24?'보통':'굵게'):graphite?String(w):w===2.2?'0.4':w===3.8?'0.7':w===6?'1.0':'1.7',()=>{if(mark)markWidth=w;else if(graphite)pencilWidth=w;else penWidth=w;tool(n)});b.setAttribute('aria-pressed',String(w===(mark?markWidth:graphite?pencilWidth:penWidth)))}
   }else{const span=document.createElement('small');span.textContent=n==='erase'?'획 전체를 지웁니다 · 취소로 복원':'손가락으로 페이지 이동';$('.ink-options').append(span)}
  }
  function refresh(){
@@ -215,12 +237,13 @@ export function notebook(host,r,key,title,text,save,read){
   if(last&&last[0]===x&&last[1]===y)return
   p.push([x,y,Math.round(clamp(pressure,0,1)*100)/100]);indicator.textContent='필기 중'
   if(active.kind==='highlight')drawOverlay()
+  else if(active.kind==='pencil')graphiteSegment(ctx,active.color,active.width,p[Math.max(0,p.length-2)],p.at(-1),p.length-1)
   else if(p.length===1)renderStroke(ctx,active)
   else renderStroke(ctx,{...active,points:p.slice(-2)})
  }
  function start(id,ev){
   pointer=id;rect=canvas.getBoundingClientRect();changed=false
-  if(mode!=='erase')active={kind:mode,color:mode==='pen'?palette[penColor][0]:highlights[markColor][0],width:mode==='pen'?penWidth:markWidth,points:[]}
+  if(mode!=='erase')active={kind:mode,color:mode==='pencil'?(pencilColor===0?'#343534':palette[pencilColor][0]):mode==='pen'?palette[penColor][0]:highlights[markColor][0],width:mode==='pencil'?pencilWidth:mode==='pen'?penWidth:markWidth,points:[]}
   point(ev)
  }
  function finish(){
@@ -240,7 +263,9 @@ export function notebook(host,r,key,title,text,save,read){
    }
   },{passive:false})
  }
- canvas.oncontextmenu=ev=>{if(mode!=='hand')ev.preventDefault()}
+ const cancelCallout=ev=>{if(ev.cancelable)ev.preventDefault();const s=window.getSelection?.();if(s?.rangeCount)s.removeAllRanges()}
+ for(const name of ['contextmenu','selectstart','dragstart','dblclick'])sheet.addEventListener(name,cancelCallout,{passive:false,capture:true})
+ canvas.oncontextmenu=cancelCallout
  canvas.onpointerdown=ev=>{
   if(mode==='hand'||pointer!==null||(pencil&&ev.pointerType==='touch')||ev.button!==0)return
   ev.preventDefault();try{canvas.setPointerCapture(ev.pointerId)}catch{}start(ev.pointerId,ev)
