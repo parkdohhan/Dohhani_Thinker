@@ -50,7 +50,8 @@
   function normStroke(s) {
     const v=dict(s), legacy=v.space!=="paper";
     const points=Array.isArray(v.points) ? v.points.filter(p=>Array.isArray(p)&&p.length>=2&&Number.isFinite(p[0])&&Number.isFinite(p[1])).map(p=>[clamp(p[0],0,1),clamp(p[1]*(legacy?LEGACY_HEIGHT:1),0,PAPER_MAX),Number.isFinite(p[2])?clamp(p[2],0,1):.5]) : [];
-    return {space:"paper",tool:v.tool==="pencil"?"pencil":"pen",size:Number.isFinite(v.size)?clamp(v.size,1,9):3,color:COLORS.includes(v.color)?v.color:"ink",points};
+    const tool=v.tool==="eraser"?"eraser":v.tool==="pencil"?"pencil":"pen";
+    return {space:"paper",tool,size:Number.isFinite(v.size)?(tool==="eraser"?clamp(v.size,8,64):clamp(v.size,1,9)):(tool==="eraser"?24:3),color:COLORS.includes(v.color)?v.color:"ink",points};
   }
   function normGoal(raw) {
     const v=dict(raw);

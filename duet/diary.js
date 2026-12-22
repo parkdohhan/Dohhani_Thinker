@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   const C=window.DUET_DIARY_CORE;
-  let api,root,nav={kind:"month",date:C.today()},goalPage=1,dayPage=1,pen="ink",tool="pencil",size=3,mouse=false,focus=false;
+  let api,root,nav={kind:"month",date:C.today()},goalPage=1,dayPage=1,pen="ink",tool="pencil",size=3,eraserSize=24,mouse=false,focus=false;
   let stroke=null,canvas=null,ctx=null,canvasObserver=null,lastSignature="";
   const WEEK=["월","화","수","목","금","토","일"];
   const GOAL_START="2026-12", GOAL_PERIOD="2026.12 – 2027.06";
@@ -66,7 +66,7 @@ ${esc(v)}</textarea>`).join("")}</div>`;}
   function renderGoal() {
     const g=goalData(nav.id);
     if(!g||g.deleted)return renderMonth();
-    const drawOptions=`<div class="di-drawing-bar"><div class="di-drawing-row"><div class="di-penbar" role="group" aria-label="그리기 도구">${btn("tool","연필",tool==="pencil"?"is-on":"","data-tool=pencil aria-pressed="+(tool==="pencil"))}${btn("tool","펜",tool==="pen"?"is-on":"","data-tool=pen aria-pressed="+(tool==="pen"))}${["ink","blue","red"].map(c=>`<button type="button" class="di-pen ${pen===c?"is-on":""}" data-di-act="pen" data-color="${c}" aria-label="${({ink:"흑연",blue:"파랑",red:"빨강"})[c]}" aria-pressed="${pen===c}"><span class="di-ink-${c}"></span></button>`).join("")}<label class="di-size">굵기 <input type="range" min="1" max="9" step="1" value="${size}" data-di-field="size" aria-label="연필 굵기"></label></div><div class="di-penbar">${btn("undo","실행 취소","di-small")}${btn("clear","모두 지우기","di-small")}${btn("focus",focus?"전체화면 닫기":"전체화면","di-small")}</div></div><div class="di-drawing-row"><small>Apple Pencil 전용 · 손가락은 스크롤</small><label class="di-mouse"><input type="checkbox" data-di-field="mouse" ${mouse?"checked":""}> 마우스 허용</label>${btn("extend","＋ 도화지 늘리기","di-small",C.paperHeight(g.paperHeight)>=C.PAPER_MAX?"disabled":"")}</div></div>`;
+    const drawOptions=`<div class="di-drawing-bar"><div class="di-drawing-row"><div class="di-penbar" role="group" aria-label="그리기 도구">${btn("tool","연필",tool==="pencil"?"is-on":"","data-tool=pencil aria-pressed="+(tool==="pencil"))}${btn("tool","펜",tool==="pen"?"is-on":"","data-tool=pen aria-pressed="+(tool==="pen"))}${btn("tool","지우개",tool==="eraser"?"is-on":"","data-tool=eraser aria-pressed="+(tool==="eraser"))}${["ink","blue","red"].map(c=>`<button type="button" class="di-pen ${pen===c?"is-on":""}" data-di-act="pen" data-color="${c}" aria-label="${({ink:"흑연",blue:"파랑",red:"빨강"})[c]}" aria-pressed="${pen===c}"><span class="di-ink-${c}"></span></button>`).join("")}<label class="di-size"><span class="di-size-label">${tool==="eraser"?"지우개 크기":"굵기"}</span> <input type="range" min="${tool==="eraser"?8:1}" max="${tool==="eraser"?64:9}" step="1" value="${tool==="eraser"?eraserSize:size}" data-di-field="size" aria-label="${tool==="eraser"?"지우개 크기":"필기 굵기"}"></label></div><div class="di-penbar">${btn("undo","실행 취소","di-small")}${btn("clear","모두 지우기","di-small")}${btn("focus",focus?"전체화면 닫기":"전체화면","di-small")}</div></div><div class="di-drawing-row"><small>Apple Pencil 전용 · 손가락은 스크롤</small><label class="di-mouse"><input type="checkbox" data-di-field="mouse" ${mouse?"checked":""}> 마우스 허용</label>${btn("extend","＋ 도화지 늘리기","di-small",C.paperHeight(g.paperHeight)>=C.PAPER_MAX?"disabled":"")}</div></div>`;
     return `<header class="di-head"><div class="di-goal-title"><p class="di-kicker">상반기 목표 · ${GOAL_PERIOD}</p><input data-di-field="goal-title" aria-label="목표 제목" value="${esc(g.title)}" placeholder="목표 제목"></div><div class="di-nav">${btn("month-back","월간 보기")}${btn("delete-goal","삭제","di-danger")}</div></header><div class="di-page-tools">${pageTabs(goalPage,"브레인스토밍","실행 노트")}</div><div class="di-paper di-goal-paper ${goalPage===1?"di-drawing-paper":""}">${goalPage===1?drawOptions+`<div class="di-canvas-wrap" style="aspect-ratio:1 / ${C.paperHeight(g.paperHeight)}"><canvas class="di-canvas" draggable="false" aria-label="Apple Pencil 브레인스토밍 도화지"></canvas></div><textarea class="di-brain-text" data-di-field="brainstorm" aria-label="브레인스토밍 텍스트" placeholder="텍스트 메모 (선택)">
 ${esc(g.brainstorm)}</textarea>`:`<div class="di-section-head"><h2>실행을 위한 줄노트</h2></div>${lines(g.notes,"goal-notes",["실행 계획","이어서 쓰기"]) }`}</div>`;
   }
@@ -85,7 +85,7 @@ ${esc(g.brainstorm)}</textarea>`:`<div class="di-section-head"><h2>실행을 위
   function updateGoal(fn){const rec=goalData(nav.id);if(!rec||rec.deleted)return;fn(rec);C.touch(rec);commit();}
   function progress(){const rec=dayData(nav.date);const tasks=rec.tasks.filter(t=>t.text.trim());const p=root.querySelector("#di-progress");if(p)p.textContent=tasks.filter(t=>t.done).length+"/"+tasks.length+" 완료";}
   function handleInput(e) {
-    const el=e.target,field=el.dataset.diField,i=Number(el.dataset.i);if(!field)return;if(field==="size"){size=Number(el.value);return;}if(field==="mouse"){mouse=el.checked;return;}
+    const el=e.target,field=el.dataset.diField,i=Number(el.dataset.i);if(!field)return;if(field==="size"){if(tool==="eraser")eraserSize=Number(el.value);else size=Number(el.value);return;}if(field==="mouse"){mouse=el.checked;return;}
     if(nav.kind==="day"){
       if(field==="health")updateDay(r=>r.health[el.dataset.k]=el.value);
       else if(field==="schedule")updateDay(r=>r.schedule[i]=el.value);
@@ -115,10 +115,10 @@ ${esc(g.brainstorm)}</textarea>`:`<div class="di-section-head"><h2>실행을 위
     else if(act==="remove-schedule"){updateDay(r=>{r.schedule.splice(Number(b.dataset.i),1);if(!r.schedule.length)r.schedule.push("");});render();}
     else if(act==="add-task"){updateDay(r=>r.tasks.push({text:"",done:false}));render();root.querySelector('[data-di-field="task"][data-i="'+(dayData(d).tasks.length-1)+'"]')?.focus();}
     else if(act==="delete-goal"){if(confirm("이 목표와 두 페이지의 기록을 삭제할까요?")){updateGoal(r=>{r.deleted=true;r.title="";r.strokes=[];r.notes=["",""];r.brainstorm="";});go("month",m);}}
-    else if(act==="tool"){tool=b.dataset.tool;root.querySelectorAll("[data-tool]").forEach(x=>{const on=x.dataset.tool===tool;x.classList.toggle("is-on",on);x.setAttribute("aria-pressed",String(on));});}
+    else if(act==="tool"){tool=b.dataset.tool;root.querySelectorAll("[data-tool]").forEach(x=>{const on=x.dataset.tool===tool;x.classList.toggle("is-on",on);x.setAttribute("aria-pressed",String(on));});const slider=root.querySelector('[data-di-field="size"]'),label=root.querySelector(".di-size-label");if(slider){slider.min=tool==="eraser"?8:1;slider.max=tool==="eraser"?64:9;slider.value=tool==="eraser"?eraserSize:size;slider.setAttribute("aria-label",tool==="eraser"?"지우개 크기":"필기 굵기");}if(label)label.textContent=tool==="eraser"?"지우개 크기":"굵기";}
     else if(act==="focus"){focus=!focus;root.classList.toggle("di-focus",focus);document.body.classList.toggle("di-focus-open",focus);b.textContent=focus?"전체화면 닫기":"전체화면";}
     else if(act==="extend"){updateGoal(r=>r.paperHeight=C.paperHeight(C.paperHeight(r.paperHeight)+1.2));const wrap=root.querySelector(".di-canvas-wrap");wrap.style.aspectRatio="1 / "+goalData(nav.id).paperHeight;b.disabled=goalData(nav.id).paperHeight>=C.PAPER_MAX;}
-    else if(act==="pen"){pen=b.dataset.color;root.querySelectorAll(".di-pen").forEach(x=>{const on=x.dataset.color===pen;x.classList.toggle("is-on",on);x.setAttribute("aria-pressed",String(on));});}
+    else if(act==="pen"){if(tool==="eraser"){root.querySelector("[data-tool=pencil]")?.click();}pen=b.dataset.color;root.querySelectorAll(".di-pen").forEach(x=>{const on=x.dataset.color===pen;x.classList.toggle("is-on",on);x.setAttribute("aria-pressed",String(on));});}
     else if(act==="undo"){if(goalData(nav.id).strokes.length){updateGoal(r=>r.strokes.pop());redraw();}}
     else if(act==="clear"){if(goalData(nav.id).strokes.length&&confirm("도화지의 그림을 모두 지울까요?")){updateGoal(r=>r.strokes=[]);redraw();}}
   }
@@ -138,7 +138,12 @@ ${esc(g.brainstorm)}</textarea>`:`<div class="di-section-head"><h2>실행을 위
     const x=a[0]*WIDTH,y=a[1]*WIDTH,X=b[0]*WIDTH,Y=b[1]*WIDTH,p=(a[2]+b[2])/2;
     const w=s.size*(.38+1.24*p);
     ctx.save();ctx.strokeStyle=ctx.fillStyle=colors[s.color]||colors.ink;ctx.lineCap="round";ctx.lineJoin="round";
-    if(s.tool==="pen"){
+    if(s.tool==="eraser"){
+      // Erase ink only (paper remains underneath). Store the eraser gesture so
+      // reopening, resizing, or undo can replay the original strokes exactly.
+      ctx.globalCompositeOperation="destination-out";ctx.globalAlpha=1;
+      ctx.lineWidth=s.size;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(X+.001,Y);ctx.stroke();
+    }else if(s.tool==="pen"){
       ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(X+.001,Y);ctx.stroke();
     }else{
       const r=rand((Math.round(x*991)^Math.round(y*613)^Math.round(X*173)^Math.round(Y*257)^Math.imul(index+1,0x9e3779b9))||1);
@@ -166,7 +171,7 @@ ${esc(g.brainstorm)}</textarea>`:`<div class="di-section-head"><h2>실행을 위
     const paper=canvas.parentElement;
     for(const name of ["touchstart","touchmove","touchend","touchcancel","gesturestart","gesturechange","gestureend","contextmenu","selectstart","dragstart","dblclick"])paper.addEventListener(name,cancelSelection,{passive:false,capture:true});
     let finger=null;
-    canvas.addEventListener("pointerdown",e=>{cancelSelection(e);const active=document.activeElement;if(active?.matches?.("input,textarea,[contenteditable=true]"))active.blur();if(e.pointerType==="touch"){if(!stroke&&!finger){finger={id:e.pointerId,y:e.clientY};canvas.setPointerCapture(e.pointerId);}return;}if(stroke||e.button!==0||!C.canDraw(e.pointerType,mouse))return;finger=null;canvas.setPointerCapture(e.pointerId);stroke={space:"paper",tool,size,color:pen,points:[point(e)],pointerId:e.pointerId};segment(stroke,stroke.points[0],stroke.points[0],0);});
+    canvas.addEventListener("pointerdown",e=>{cancelSelection(e);const active=document.activeElement;if(active?.matches?.("input,textarea,[contenteditable=true]"))active.blur();if(e.pointerType==="touch"){if(!stroke&&!finger){finger={id:e.pointerId,y:e.clientY};canvas.setPointerCapture(e.pointerId);}return;}if(stroke||e.button!==0||!C.canDraw(e.pointerType,mouse))return;finger=null;canvas.setPointerCapture(e.pointerId);stroke={space:"paper",tool,size:tool==="eraser"?eraserSize:size,color:pen,points:[point(e)],pointerId:e.pointerId};segment(stroke,stroke.points[0],stroke.points[0],0);});
     canvas.addEventListener("pointermove",e=>{cancelNative(e);if(e.pointerType==="touch"){if(!stroke&&finger?.id===e.pointerId){const dy=finger.y-e.clientY;finger.y=e.clientY;(focus?root:window).scrollBy(0,dy);}return;}if(!stroke||stroke.pointerId!==e.pointerId)return;const src=e.getCoalescedEvents?.()||[e];for(const p of (src.length?src:[e])){const a=stroke.points.at(-1),b=point(p);if(a[0]===b[0]&&a[1]===b[1])continue;stroke.points.push(b);segment(stroke,a,b,stroke.points.length-1);}});
     const end=e=>{cancelNative(e);if(finger?.id===e.pointerId)finger=null;if(!stroke||stroke.pointerId!==e.pointerId)return;const {pointerId,...record}=stroke;stroke=null;updateGoal(r=>r.strokes.push(record));};
     canvas.addEventListener("pointerup",end);canvas.addEventListener("pointercancel",end);canvas.addEventListener("lostpointercapture",end);
