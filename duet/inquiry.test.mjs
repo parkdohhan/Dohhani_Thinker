@@ -25,13 +25,14 @@ test('relative order across shared scenes is compatible but not transitive',()=>
  assert.equal(compare(a,c,'exact').same,false)
  assert.equal(compare('12','34','shared').same,true)
 })
-test('no comparison before independent work, ink pages and locked test',()=>{
+test('all T01 stages and textbook pages are accessible without submissions',()=>{
  assert.equal(stages.length,8)
- for(let i=0;i<6;i++)assert.ok(sheet('p'+i).length>=5)
+ for(let i=0;i<10;i++)assert.ok(sheet('p'+i).length>=5)
  for(let phase=0;phase<=7;phase++){
   const view=inquiryView({phase,inquiry:{}},()=>'',x=>x||'')
   assert.equal(view.includes('2026년 11월 23일'),phase===6)
-  if(phase===5)assert.ok(!view.includes('id="notes"'))
+  assert.ok(view.includes('id="notes"'))
+  assert.equal([...view.matchAll(/<button data-stage="\d+"[^>]*>/g)].some(([x])=>x.includes('disabled')),false)
  }
 })
 
@@ -96,4 +97,42 @@ test('strict order lab enumerates all extensions, including contradictory constr
 test('lossy composition merges inverse images and permits empty sets',()=>{
  assert.ok(runLab('T03',{mode:1}).includes('불안의 역상 = {위험, 결별}'))
  assert.ok(runLab('T03',{mode:0,f2:0}).includes('보류의 역상 = ∅'))
+})
+
+import {bindInquiry} from './inquiry.js'
+test('T01 free browsing leaves past submissions and progress unchanged',()=>{
+ const r={phase:4,inquiry:{page:5,explain:'내 답안',finding:'초안'},initial:{raw:'원본'},ink:{p5:{text:'필기'}},submissions:[{text:'원문'}]}
+ const prev=structuredClone(r)
+ let writes=0,finished=0
+ const controls=[{dataset:{stage:'6'}},{dataset:{stage:'3'}}]
+ const doc={querySelectorAll:s=>s==='[data-stage]'?controls:[],querySelector:()=>null}
+ globalThis.document=doc
+ try{
+  bindInquiry(r,{save:()=>writes++,render(){},append(){throw Error('browsing must not submit')},finish:()=>finished++})
+  controls[0].onclick()
+  assert.equal(r.inquiry.view,6)
+  assert.equal(r.inquiry.solutionViewedBeforeTrial,true)
+  controls[1].onclick()
+  assert.equal(r.inquiry.view,3)
+  assert.equal(r.phase,4)
+  assert.deepEqual(r.initial,prev.initial)
+  assert.deepEqual(r.ink,prev.ink)
+  assert.deepEqual(r.submissions,prev.submissions)
+  assert.equal(r.inquiry.finding,'초안')
+  assert.equal(finished,0)
+  assert.equal(writes,2)
+ }finally{delete globalThis.document}
+})
+test('fresh T01 can view all ten lessons and experiment without writing',()=>{
+ for(let page=0;page<10;page++){
+  const r={phase:0,inquiry:{view:3,page}}
+  const html=inquiryView(r,()=>'',x=>x||'')
+  assert.match(html,new RegExp(sheet('p'+page)[0]))
+  assert.equal([...html.matchAll(/<button data-page="\d+"[^>]*>/g)].some(([x])=>x.includes('disabled')),false)
+  assert.ok(studyContext(r).plain)
+ }
+ const lab=inquiryView({phase:0,inquiry:{view:4}},()=>'',x=>x||'')
+ assert.match(lab,/id="sandbox">/)
+ assert.match(lab,/AB/)
+ assert.match(lab,/data-stage="5"/)
 })

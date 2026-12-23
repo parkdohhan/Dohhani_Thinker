@@ -89,13 +89,13 @@ export function labView(e,r,folio,esc){
  ${d.show?`<div class="stack">${select('mode','비교 조건',c.options)}${e.id==='T03'?['위험','결별','미상'].map((x,i)=>select('f'+i,x+' 문맥의 해석',['보호','거절','보류'],i)).join(''):''}
  <div class="tem-log" id="calculated" aria-live="polite">${esc(runLab(e.id,d).join('\n'))}</div>
  <button id="keepResult">현재 결과 기록</button><div class="tem-log" id="runs">${esc((d.log||[]).join('\n\n'))}</div>${folio('lab')}${field(fields[1])}</div>`:'<button id="showLab">실험 열기</button>'}`
- if(p===5)body='<h2>새 사례로 검증하기</h2>'+form+'<small>제출하면 원문이 보존되고 대조 해설이 열려. 서술은 자동 채점하지 않아.</small>'
+ if(p===5)body='<h2>새 사례로 검증하기</h2>'+form+'<small>제출하면 원문이 보존돼. 해설은 언제든 열 수 있어. 서술은 자동 채점하지 않아.</small>'
  if(p===6)body=`<h2>내 풀이와 대조하기</h2><p>${c.test}</p><blockquote>${esc(d.proof)}</blockquote><p>${c.answer}</p><h3>TEM v2.0에 적용하기</h3><p>${c.bridge}</p>${form}`
  if(p===7)body=`<h2>처음 생각과 비교하기</h2><blockquote>${esc(d.rule||'최초 가설 기록 없음')}</blockquote><p>${esc(d.finding)}</p>${form}${r.finished?'<div class="notice">판정 저장 완료 · 1일, 7일, 28일 뒤 복습</div><button id="review">복습 기록 남기기</button>':''}`
- return `<div class="inquiry"><header class="hero"><div class="eyebrow">TEM / 0${e.week} · 정의와 존재론</div><h1>${e.title}</h1><p>${e.scope}</p><small>${r.finished?'판정 완료':'원하는 단계부터 시작 · 독립 검증을 제출하면 해설 공개'}</small></header>
- <nav class="tem-pages">${stages.map((s,i)=>`<button data-step="${i}" class="${p===i?'active':''}" ${i===6&&!d.saved5?'disabled':''}>${s}${d['saved'+i]?' ✓':''}</button>`).join('')}</nav>
+ return `<div class="inquiry"><header class="hero"><div class="eyebrow">TEM / 0${e.week} · 정의와 존재론</div><h1>${e.title}</h1><p>${e.scope}</p><small>${r.finished?'판정 완료':'원하는 단계부터 시작 · 해설도 자유 열람'}</small></header>
+ <nav class="tem-pages">${stages.map((s,i)=>`<button data-step="${i}" class="${p===i?'active':''}" >${s}${d['saved'+i]?' ✓':''}</button>`).join('')}</nav>
  <section class="panel stack">${body}<output role="alert" id="labWarning"></output>
- ${p===7&&r.finished?'':p===3&&j<c.pages.length-1||p===4&&!d.show?'':'<button class="primary" id="continueLab">'+(p===7?'최종 판정 저장':p===0||d['saved'+p]?'다음 단계 →':'기록 제출 후 다음 단계 →')+'</button>'}</section>
+ ${p===7&&r.finished?'':p===3&&j<c.pages.length-1||p===4&&!d.show?'':'<button class="primary" id="continueLab">'+(p===7?'최종 판정 저장':p===0||d['saved'+p]?'다음 단계 →':'기록 제출 후 다음 단계 →')+'</button>'}${p<7?'<button data-step="'+(p+1)+'">기록 없이 다음 단계 →</button>':'<button data-nav="M">24주 계획으로 →</button>'}</section>
  <section class="panel stack"><label>개인 연구 노트 · 자동 저장<textarea id="notes">${esc(r.notes)}</textarea></label><label>학습 시간 (분)<input id="mins" type="number" min="0" value="${esc(r.minutes)}"></label></section></div>`
 }
 export function bindLab(r,{id,save,render,append,finish}){
@@ -103,7 +103,7 @@ export function bindLab(r,{id,save,render,append,finish}){
  const click=(s,f)=>document.querySelectorAll(s).forEach(b=>b.onclick=()=>f(b))
  const refresh=()=>{save();render();document.querySelector('.inquiry .panel')?.scrollIntoView({block:'start'})}
  const warn=t=>document.getElementById('labWarning').textContent=t
- click('[data-step]',b=>{r.phase=+b.dataset.step;refresh()})
+ click('[data-step]',b=>{r.phase=+b.dataset.step;if(r.phase===6&&!d.saved5)d.solutionViewedBeforeTrial=true;refresh()})
  click('[data-read]',b=>{d.page=+b.dataset.read;refresh()})
  click('[data-answer-lab]',b=>{
   if(+b.dataset.answerLab===c.pages[j][5]){d['pass'+j]=true;save();render()}
@@ -125,7 +125,7 @@ export function bindLab(r,{id,save,render,append,finish}){
    if(p===7&&!d.saved5)return warn('완료로 표시하려면 독립 검증에서 풀이를 먼저 제출해 줘.')
    const text=[...(p===4?d.log:[]),...fields.map(([k,label])=>label+'\n'+d[k])].join('\n\n')
    if(p===2)r.initial={raw:text,at:new Date().toISOString()}
-   if(p)append(r,stages[p],text)
+   if(p)append(r,stages[p],text,p===5?{independent:!d.solutionViewedBeforeTrial}:{})
    d['saved'+p]=true
    if(p===7){r.final=text;r.finished=true;finish()}
   }
